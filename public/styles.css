@@ -13171,3 +13171,44 @@ html.dark .gp-summary-chip-name,
   transform: translateY(-1px);
 }
 
+
+/* ================= VOICE RECIPE STUDIO & BARCODE SCANNER EXTENSIONS ================= */
+@keyframes wave {
+  0%, 100% { height: 6px; }
+  50% { height: 22px; }
+}
+
+@keyframes laserSweep {
+  0% { transform: translateY(-50px); opacity: 0.3; }
+  50% { transform: translateY(50px); opacity: 1; }
+  100% { transform: translateY(-50px); opacity: 0.3; }
+}
+
+@keyframes ping {
+  75%, 100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+#recipeFreeformInput:focus {
+  outline: none;
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+}
+
+#manualBarcodeInput:focus {
+  outline: none;
+  border-color: #10b981 !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15) !important;
+}
+
+.preset-chip-btn:hover {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+.sample-barcode-btn:hover {
+  background: rgba(16, 185, 129, 0.12) !important;
+  border-color: #10b981 !important;
+}

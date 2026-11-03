@@ -53,7 +53,7 @@ const DEFAULT_FEATURES = [
     key: 'barcode-scanner',
     name: 'Barcode Scanner',
     description: 'Instant camera barcode lookup for food products and grocery items via OpenFoodFacts.',
-    access_level: 'beta_testers', // Safe default: accessible only to authorized beta testers and admins
+    access_level: 'all_users',
     views: [],
     category: 'Nutrition Data'
   }

@@ -8,7 +8,8 @@ const testFiles = [
   'tests/verify_merged_gym_features.js',
   'tests/feature_engine_browser.test.js',
   'tests/beta_access_e2e.test.js',
-  'tests/daily_gym_planner.test.js'
+  'tests/daily_gym_planner.test.js',
+  'tests/voice_recipe_and_barcode_scanner.test.js'
 ];
 
 function runTestFile(file) {
@@ -44,7 +45,7 @@ async function main() {
 
     const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
     console.log(`\n======================================================`);
-    console.log(`✅ ALL 5 TEST SUITES PASSED (0 FAILURES) IN ${elapsed}s!`);
+    console.log(`✅ ALL ${testFiles.length} TEST SUITES PASSED (0 FAILURES) IN ${elapsed}s!`);
     console.log(`======================================================\n`);
   } catch (err) {
     console.error('\n❌ Test Suite Execution Failed:', err.message);

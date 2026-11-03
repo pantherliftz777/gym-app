@@ -14,6 +14,7 @@ if (typeof window === 'undefined' || typeof document === 'undefined') {
 const $ = s => typeof document !== 'undefined' ? document.querySelector(s) : null;
 const $$ = s => typeof document !== 'undefined' ? [...document.querySelectorAll(s)] : [];
 const today = () => new Date().toISOString().slice(0, 10);
+if (typeof window !== 'undefined') window.today = today;
 
 function escapeHtml(str) {
   if (str == null) return '';
@@ -37,6 +38,7 @@ const store = {
   },
   del: k => { try { localStorage.removeItem('ff_' + k); } catch (e) {} }
 };
+if (typeof window !== 'undefined') window.store = store;
 
 /* ---------- Motion Physics (Vanilla JS) ---------- */
 const M = (typeof window !== 'undefined' && window.Motion) ? window.Motion : null;
@@ -2863,23 +2865,10 @@ const INGREDIENT_CATALOG = {
 let currentRecipeTotals = { k: 0, p: 0, c: 0, f: 0, weight: 0 };
 
 function openRecipeBuilder() {
-  if ($('#recipeDishName')) $('#recipeDishName').value = 'Fried Rice (Custom)';
-  const mealSel = $('#recipeMealSelect') || $('#recipeCategory');
-  if (mealSel) mealSel.value = 'Lunch';
-
-  const container = $('#recipeIngredientsContainer') || $('#ingredientRowsContainer');
-  if (container) {
-    container.innerHTML = '';
-    // Add default initial ingredients matching user request (Rice + Onion + Tomato + Jeera + Paneer + Ghee)
-    addIngredientRow('Grains & Rice', 'Basmati Rice (Cooked)', 150);
-    addIngredientRow('Vegetables', 'Onion (Chopped)', 50);
-    addIngredientRow('Vegetables', 'Tomato (Diced)', 40);
-    addIngredientRow('Spices & Seasoning', 'Jeera / Cumin Seeds', 5);
-    addIngredientRow('Proteins & Dairy', 'Paneer (Cottage Cheese)', 80);
-    addIngredientRow('Oils, Fats & Sauces', 'Desi Ghee', 10);
+  if (window.FitFuelRecipeStudio && typeof window.FitFuelRecipeStudio.openStudio === 'function') {
+    window.FitFuelRecipeStudio.openStudio();
+    return;
   }
-
-  calcRecipeNutrients();
   openModal('#recipeBuilderModal');
 }
 
@@ -4532,6 +4521,9 @@ if ($('#exerciseSearchInput')) {
 function renderMyFoods() {
   const grid = $('#savedFoodsGrid');
   const items = [...custom, ...DEFAULT_PREVIEW_MEALS];
+  if (window.FitFuelRecipeStudio && typeof window.FitFuelRecipeStudio.refreshVaultUI === 'function') {
+    window.FitFuelRecipeStudio.refreshVaultUI();
+  }
   if (!grid) return;
 
   grid.innerHTML = items.map((item, i) => `
@@ -12465,6 +12457,10 @@ function initV5Features() {
 
   // 4. Barcode Scanner Modal & Logic
   const openBarcode = () => {
+    if (window.FitFuelBarcode && typeof window.FitFuelBarcode.openScanner === 'function') {
+      window.FitFuelBarcode.openScanner();
+      return;
+    }
     openModal('#barcodeScannerModal');
     const v = $('#barcodeVideo');
     if (v && window.FitFuelBarcode) {
