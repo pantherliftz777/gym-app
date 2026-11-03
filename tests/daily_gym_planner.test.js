@@ -370,6 +370,282 @@ async function testDailyGymPlanner() {
     assert(darkTitleColor, 'Section title has high contrast color in dark mode');
     console.log('  [PASS] Dual-theme dark mode styling verified.');
 
+    console.log('\n[TEST 8] Multi-Muscle & Multi-Submuscle Stratified Balancing Engine:');
+
+    // 8.1 Chest Upper/Mid/Lower Scenario (count = 3): All 3 sub-muscles must be engaged
+    const chestPlan3 = await page.evaluate(() => {
+      return window.DailyGymPlanner.generatePlanWorkouts(
+        ['Chest'],
+        { 'Chest': ['Upper', 'Mid/Flat', 'Lower'] },
+        3
+      );
+    });
+    assert.strictEqual(chestPlan3.length, 3, 'Chest plan has exactly 3 exercises');
+    const subs3 = chestPlan3.map(w => w.sub);
+    assert(subs3.includes('Upper'), 'Chest plan engages Upper chest');
+    assert(subs3.includes('Mid/Flat'), 'Chest plan engages Mid/Flat chest (fixes user bug)');
+    assert(subs3.includes('Lower'), 'Chest plan engages Lower chest');
+    assert.strictEqual(new Set(chestPlan3.map(w => w.name)).size, 3, 'All 3 chest exercises are unique');
+    console.log('  [PASS] Chest Upper/Mid/Lower (count=3) evenly engages Upper, Mid/Flat, and Lower with 0 omissions.');
+
+    // 8.2 Chest Upper/Mid/Lower Scenario (count = 6): Round-robin balanced (2 each)
+    const chestPlan6 = await page.evaluate(() => {
+      return window.DailyGymPlanner.generatePlanWorkouts(
+        ['Chest'],
+        { 'Chest': ['Upper', 'Mid/Flat', 'Lower'] },
+        6
+      );
+    });
+    assert.strictEqual(chestPlan6.length, 6, 'Chest plan has 6 exercises');
+    const countUpper = chestPlan6.filter(w => w.sub === 'Upper').length;
+    const countMid = chestPlan6.filter(w => w.sub === 'Mid/Flat').length;
+    const countLower = chestPlan6.filter(w => w.sub === 'Lower').length;
+    assert.strictEqual(countUpper, 2, 'Upper gets exactly 2 exercises');
+    assert.strictEqual(countMid, 2, 'Mid/Flat gets exactly 2 exercises');
+    assert.strictEqual(countLower, 2, 'Lower gets exactly 2 exercises');
+    assert.strictEqual(new Set(chestPlan6.map(w => w.name)).size, 6, 'All 6 exercises are unique');
+    console.log('  [PASS] Chest Upper/Mid/Lower (count=6) achieves exact 2:2:2 round-robin distribution.');
+
+    // 8.3 Multi-Muscle & Multi-Submuscle Scenario: Chest + Back (count = 6)
+    const chestBackPlan6 = await page.evaluate(() => {
+      return window.DailyGymPlanner.generatePlanWorkouts(
+        ['Chest', 'Back'],
+        {
+          'Chest': ['Upper', 'Mid/Flat', 'Lower'],
+          'Back': ['Lats (Width)', 'Upper Traps & Rhomboids', 'Lower Back']
+        },
+        6
+      );
+    });
+    assert.strictEqual(chestBackPlan6.length, 6, 'Chest + Back plan has 6 exercises');
+    const chestEx = chestBackPlan6.filter(w => w.major === 'Chest');
+    const backEx = chestBackPlan6.filter(w => w.major === 'Back');
+    assert.strictEqual(chestEx.length, 3, 'Chest gets 3 exercises');
+    assert.strictEqual(backEx.length, 3, 'Back gets 3 exercises');
+
+    // Verify round-robin alternating pattern [Chest, Back, Chest, Back, Chest, Back]
+    assert.deepStrictEqual(chestBackPlan6.map(w => w.major), ['Chest', 'Back', 'Chest', 'Back', 'Chest', 'Back'], 'Exercises alternate round-robin between selected major muscles');
+
+    // Verify all 6 distinct sub-muscles are engaged
+    const chestSubsEngaged = new Set(chestEx.map(w => w.sub));
+    const backSubsEngaged = new Set(backEx.map(w => w.sub));
+    assert(chestSubsEngaged.has('Upper') && chestSubsEngaged.has('Mid/Flat') && chestSubsEngaged.has('Lower'), 'All 3 Chest sub-muscles engaged');
+    assert(backSubsEngaged.has('Lats (Width)') && backSubsEngaged.has('Upper Traps & Rhomboids') && backSubsEngaged.has('Lower Back'), 'All 3 Back sub-muscles engaged');
+    console.log('  [PASS] Multi-Muscle (Chest + Back) with 6 sub-muscles engages every sub-target in alternating round-robin.');
+
+    // 8.4 All 6 Major Muscle Groups (count = 6): Every group engaged
+    const allMajorsPlan6 = await page.evaluate(() => {
+      return window.DailyGymPlanner.generatePlanWorkouts(
+        window.DailyGymPlanner.MAJOR_MUSCLE_GROUPS,
+        {},
+        6
+      );
+    });
+    assert.strictEqual(allMajorsPlan6.length, 6, 'All majors plan has 6 exercises');
+    const majorsCovered6 = new Set(allMajorsPlan6.map(w => w.major));
+    assert.strictEqual(majorsCovered6.size, 6, 'All 6 major muscle groups are engaged with 1 exercise each');
+    console.log('  [PASS] All 6 major muscle groups selected (count=6) engages 100% of major muscle groups.');
+
+    // 8.5 All 6 Major Muscle Groups (count = 10): Balanced distribution (counts differ by at most 1)
+    const allMajorsPlan10 = await page.evaluate(() => {
+      return window.DailyGymPlanner.generatePlanWorkouts(
+        window.DailyGymPlanner.MAJOR_MUSCLE_GROUPS,
+        {},
+        10
+      );
+    });
+    assert.strictEqual(allMajorsPlan10.length, 10, 'All majors plan has 10 exercises');
+    const majorCounts = {};
+    allMajorsPlan10.forEach(w => {
+      majorCounts[w.major] = (majorCounts[w.major] || 0) + 1;
+    });
+    ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'].forEach(m => {
+      assert((majorCounts[m] || 0) >= 1, `Major muscle group ${m} is represented at least once`);
+    });
+    const counts = Object.values(majorCounts);
+    const minCount = Math.min(...counts);
+    const maxCount = Math.max(...counts);
+    assert(maxCount - minCount <= 1, `Major distribution is strictly balanced: min=${minCount}, max=${maxCount}`);
+    console.log(`  [PASS] All 6 major muscle groups (count=10) yields balanced distribution (min=${minCount}, max=${maxCount}) with no starvation.`);
+
+    // 8.6 Full Browser UI Verification for Chest Upper/Mid/Lower Flow:
+    await page.setViewport({ width: 1280, height: 900 });
+    await page.evaluate(() => {
+      localStorage.removeItem('ff_daily_gym_plan');
+      window.DailyGymPlanner.resetDraft();
+      window.renderGymPlannerView();
+    });
+    await new Promise(r => setTimeout(r, 200));
+
+    // Click Chest chip
+    await page.click('.gp-major-chip[data-major="Chest"]');
+    await new Promise(r => setTimeout(r, 100));
+
+    // Select all 3 sub-muscles: Upper, Mid/Flat, Lower
+    await page.click('.gp-sub-chip[data-major="Chest"][data-sub="Upper"]');
+    await page.click('.gp-sub-chip[data-major="Chest"][data-sub="Mid/Flat"]');
+    await page.click('.gp-sub-chip[data-major="Chest"][data-sub="Lower"]');
+    await new Promise(r => setTimeout(r, 100));
+
+    // Set stepper to 3
+    await page.$eval('#gpWorkoutCountInput', el => {
+      el.value = '3';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await new Promise(r => setTimeout(r, 100));
+
+    // Click Create 1-Day Plan
+    await page.click('#gpCreatePlanBtn');
+    await new Promise(r => setTimeout(r, 300));
+
+    // Read rendered workout rows
+    const uiRowSubs = await page.$$eval('.gp-workout-row .gp-sub-tag', tags => tags.map(t => t.textContent.trim()));
+    console.log('  Rendered sub-muscles in browser UI:', uiRowSubs.join(', '));
+    assert.strictEqual(uiRowSubs.length, 3, '3 workout rows rendered');
+    assert(uiRowSubs.includes('Upper'), 'Upper is rendered in active UI');
+    assert(uiRowSubs.includes('Mid/Flat'), 'Mid/Flat is rendered in active UI');
+    assert(uiRowSubs.includes('Lower'), 'Lower is rendered in active UI');
+    assert.deepStrictEqual(uiRowSubs, ['Upper', 'Mid/Flat', 'Lower'], 'UI displays Upper, Mid/Flat, Lower in balanced order');
+    console.log('  [PASS] Browser UI test: Chest Upper, Mid/Flat, Lower all rendered on active plan screen.');
+
+    // 8.7 Edge Case Robustness (count <= 0, empty inputs, exhausted pool)
+    const edgeEmpty = await page.evaluate(() => {
+      const p = window.DailyGymPlanner;
+      return {
+        zeroCount: p.generatePlanWorkouts(['Chest'], {}, 0),
+        negativeCount: p.generatePlanWorkouts(['Chest'], {}, -5),
+        emptyMajors: p.generatePlanWorkouts([], {}, 5),
+        nullMajors: p.generatePlanWorkouts(null, {}, 5)
+      };
+    });
+    assert.strictEqual(edgeEmpty.zeroCount.length, 0, 'count=0 returns empty array');
+    assert.strictEqual(edgeEmpty.negativeCount.length, 0, 'negative count returns empty array');
+    assert.strictEqual(edgeEmpty.emptyMajors.length, 0, 'empty majors returns empty array');
+    assert.strictEqual(edgeEmpty.nullMajors.length, 0, 'null majors returns empty array');
+    console.log('  [PASS] Edge cases (zero count, negative count, empty/null majors) handled safely.');
+
+    // 8.8 Asymmetric Multi-Muscle Scenario: Chest(3), Shoulders(1), Core(2) with count = 7
+    const asymPlan7 = await page.evaluate(() => {
+      return window.DailyGymPlanner.generatePlanWorkouts(
+        ['Chest', 'Shoulders', 'Core'],
+        {
+          'Chest': ['Upper', 'Mid/Flat', 'Lower'],
+          'Shoulders': ['Lateral'],
+          'Core': ['Abs', 'Obliques']
+        },
+        7
+      );
+    });
+    assert.strictEqual(asymPlan7.length, 7, 'Asymmetric plan contains exactly 7 exercises');
+    const asymChest = asymPlan7.filter(w => w.major === 'Chest');
+    const asymShoulders = asymPlan7.filter(w => w.major === 'Shoulders');
+    const asymCore = asymPlan7.filter(w => w.major === 'Core');
+    assert.strictEqual(asymChest.length, 3, 'Chest receives 3 exercises');
+    assert.strictEqual(asymShoulders.length, 2, 'Shoulders receives 2 exercises');
+    assert.strictEqual(asymCore.length, 2, 'Core receives 2 exercises');
+
+    // Verify all 6 distinct sub-targets across the 3 groups are engaged
+    const asymChestSubs = new Set(asymChest.map(w => w.sub));
+    const asymShoulderSubs = new Set(asymShoulders.map(w => w.sub));
+    const asymCoreSubs = new Set(asymCore.map(w => w.sub));
+    assert(asymChestSubs.has('Upper') && asymChestSubs.has('Mid/Flat') && asymChestSubs.has('Lower'), 'All 3 Chest sub-muscles engaged');
+    assert(asymShoulderSubs.has('Lateral'), 'Shoulder Lateral engaged');
+    assert(asymCoreSubs.has('Abs') && asymCoreSubs.has('Obliques'), 'Both Core sub-muscles engaged');
+    assert.strictEqual(new Set(asymPlan7.map(w => w.name)).size, 7, 'All 7 exercises are unique distinct movements');
+    console.log('  [PASS] Asymmetric sub-muscle pools (Chest:3, Shoulders:1, Core:2 at count=7) balance round-robin with all 6 targets engaged.');
+
+    // 8.9 All 6 Major Groups with ALL Sub-Muscles Explicitly Selected (count = 12):
+    const allExplicit12 = await page.evaluate(() => {
+      const p = window.DailyGymPlanner;
+      const allSubs = {};
+      p.MAJOR_MUSCLE_GROUPS.forEach(m => {
+        allSubs[m] = [...(p.SUB_MUSCLE_MAP[m] || [])];
+      });
+      return p.generatePlanWorkouts(p.MAJOR_MUSCLE_GROUPS, allSubs, 12);
+    });
+    assert.strictEqual(allExplicit12.length, 12, '12 exercises generated for all 6 major groups');
+    const countsPerMajor12 = {};
+    allExplicit12.forEach(w => {
+      countsPerMajor12[w.major] = (countsPerMajor12[w.major] || 0) + 1;
+    });
+    ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'].forEach(m => {
+      assert.strictEqual(countsPerMajor12[m], 2, `Major ${m} gets exactly 2 exercises in 12-movement full-body workout`);
+    });
+    console.log('  [PASS] All 6 major groups with all sub-muscles explicitly selected (count=12) yields exactly 2 exercises per group.');
+
+    // 8.10 Sub-Muscle Matcher Semantic Precision & Cross-Contamination Immunity:
+    const matcherTests = await page.evaluate(() => {
+      const match = window.DailyGymPlanner.matchesSubMuscle;
+      return {
+        // Must reject cross-group contamination:
+        lowerBackAsChestLower: match('Lower', 'Lower back', '', 'Chest'),
+        upperBackAsChestUpper: match('Upper', 'Upper back & Traps', '', 'Chest'),
+        abductorsAsAbs: match('Abs', 'abductors', '', 'Core'),
+        // Must accept valid semantic aliases and names:
+        inclineAsUpper: match('Upper', 'pectorals', 'Incline Barbell Bench Press', 'Chest'),
+        declineAsLower: match('Lower', 'pectorals', 'Decline Dumbbell Press', 'Chest'),
+        flatAsMid: match('Mid/Flat', 'Mid chest', 'Flat Barbell Bench Press', 'Chest'),
+        lateralAsLateral: match('Lateral', 'delts', 'Dumbbell Lateral Raise', 'Shoulders'),
+        absAsAbs: match('Abs', 'abs', 'Hanging Leg Raise', 'Core')
+      };
+    });
+    assert.strictEqual(matcherTests.lowerBackAsChestLower, false, "'Lower back' must NOT match Chest Lower");
+    assert.strictEqual(matcherTests.upperBackAsChestUpper, false, "'Upper back & Traps' must NOT match Chest Upper");
+    assert.strictEqual(matcherTests.abductorsAsAbs, false, "'abductors' must NOT match Core Abs");
+    assert.strictEqual(matcherTests.inclineAsUpper, true, "Incline press correctly maps to Chest Upper");
+    assert.strictEqual(matcherTests.declineAsLower, true, "Decline press correctly maps to Chest Lower");
+    assert.strictEqual(matcherTests.flatAsMid, true, "Flat press correctly maps to Chest Mid/Flat");
+    assert.strictEqual(matcherTests.lateralAsLateral, true, "Lateral raise correctly maps to Shoulders Lateral");
+    assert.strictEqual(matcherTests.absAsAbs, true, "Hanging Leg Raise correctly maps to Core Abs");
+    console.log('  [PASS] Sub-muscle matcher isolation and semantic mapping verified (zero false positives/negatives).');
+
+    // 8.11 Duplicate Major Inputs Immunity:
+    const dupPlan = await page.evaluate(() => {
+      return window.DailyGymPlanner.generatePlanWorkouts(
+        ['Chest', 'Chest', '  Chest  '],
+        { 'Chest': ['Upper', 'Mid/Flat', 'Lower'] },
+        3
+      );
+    });
+    assert.strictEqual(dupPlan.length, 3, 'Duplicate major inputs return exactly requested count');
+    const dupSubs = dupPlan.map(w => w.sub);
+    assert(dupSubs.includes('Upper') && dupSubs.includes('Mid/Flat') && dupSubs.includes('Lower'), 'Duplicate majors sanitized, all 3 sub-muscles engaged');
+    console.log('  [PASS] Duplicate major inputs sanitized and balanced properly.');
+
+    // 8.12 UI Verification for Select All & Deselect All Buttons:
+    await page.evaluate(() => {
+      localStorage.removeItem('ff_daily_gym_plan');
+      window.DailyGymPlanner.resetDraft();
+      window.renderGymPlannerView();
+    });
+    await new Promise(r => setTimeout(r, 200));
+
+    // Verify Select All Muscles button
+    await page.click('#gpSelectAllMusclesBtn');
+    await new Promise(r => setTimeout(r, 100));
+    let allMajorChipsActive = await page.$$eval('.gp-major-chip.active', chips => chips.length);
+    assert.strictEqual(allMajorChipsActive, 6, 'Select All Muscles activated all 6 major chips');
+
+    // Verify Select All Sub-Muscles button
+    await page.click('#gpSelectAllSubsBtn');
+    await new Promise(r => setTimeout(r, 100));
+    let allSubChips = await page.$$eval('.gp-sub-chip', chips => chips.length);
+    let activeSubChips = await page.$$eval('.gp-sub-chip.active', chips => chips.length);
+    assert.strictEqual(activeSubChips, allSubChips, 'Select All Sub-Muscles activated all sub-chips');
+
+    // Verify Deselect All Sub-Muscles button
+    await page.click('#gpDeselectAllSubsBtn');
+    await new Promise(r => setTimeout(r, 100));
+    activeSubChips = await page.$$eval('.gp-sub-chip.active', chips => chips.length);
+    assert.strictEqual(activeSubChips, 0, 'Deselect All Sub-Muscles cleared all sub-chips');
+
+    // Verify Deselect All Muscles button
+    await page.click('#gpDeselectAllMusclesBtn');
+    await new Promise(r => setTimeout(r, 100));
+    allMajorChipsActive = await page.$$eval('.gp-major-chip.active', chips => chips.length);
+    assert.strictEqual(allMajorChipsActive, 0, 'Deselect All Muscles cleared all major chips');
+    console.log('  [PASS] Browser UI Select All and Deselect All buttons verified for Major and Sub-Muscles.');
+
     console.log('\n======================================================');
     console.log('✅ ALL DAILY GYM PLANNER TESTS PASSED SUCCESSFULLY!');
     console.log('======================================================\n');

@@ -232,112 +232,305 @@
   }
 
   /* ==========================================================================
-     EXERCISE GENERATION ALGORITHM
+     EXERCISE GENERATION ALGORITHM (Stratified & Balanced Round-Robin)
      ========================================================================== */
+  function matchesSubMuscle(targetSub, libSub, libName, majorCategory) {
+    if (!targetSub) return false;
+    const subStr = (libSub || '').toLowerCase().trim();
+    const nameStr = (libName || '').toLowerCase().trim();
+    const targetClean = targetSub.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const subClean = subStr.replace(/[^a-z0-9]/g, '');
+
+    // Exact or direct clean match
+    if (subClean.length > 0 && (subClean === targetClean || subClean === targetSub.toLowerCase())) {
+      return true;
+    }
+
+    // Specific rules for Chest sub-muscles
+    if (targetSub === 'Upper') {
+      if (subStr.includes('upper') && !subStr.includes('back') && !subStr.includes('trap')) return true;
+      if (subStr.includes('clavicular') || subStr.includes('incline')) return true;
+      if (nameStr.includes('incline')) return true;
+      return false;
+    }
+    if (targetSub === 'Mid/Flat') {
+      if ((subStr.includes('mid') || subStr.includes('flat') || subStr.includes('sternal')) && !subStr.includes('lower') && !subStr.includes('upper')) return true;
+      if (nameStr.includes('flat') || nameStr.includes('floor press')) return true;
+      if (subClean === 'midchest' || subClean === 'flatchest' || subClean === 'mid') return true;
+      return false;
+    }
+    if (targetSub === 'Lower') {
+      if (subStr.includes('lower') && !subStr.includes('back')) return true;
+      if (subStr.includes('costal') || subStr.includes('decline') || subStr.includes('dip')) return true;
+      if (nameStr.includes('decline') || nameStr.includes('dip')) return true;
+      return false;
+    }
+
+    // Specific rules for Back sub-muscles
+    if (targetSub === 'Lats (Width)') {
+      if (subStr.includes('lat') || subStr.includes('width') || subStr.includes('latissimus')) return true;
+      if (nameStr.includes('pulldown') || nameStr.includes('pull-up') || nameStr.includes('pullup') || nameStr.includes('chin-up') || nameStr.includes('chinup')) return true;
+      return false;
+    }
+    if (targetSub === 'Upper Traps & Rhomboids') {
+      if (subStr.includes('trap') || subStr.includes('rhomboid') || subStr.includes('upperback') || subStr.includes('upper back')) return true;
+      if (nameStr.includes('shrug') || nameStr.includes('face pull') || nameStr.includes('upright row')) return true;
+      return false;
+    }
+    if (targetSub === 'Lower Back') {
+      if (subStr.includes('lowerback') || subStr.includes('lower back') || subStr.includes('erector') || subStr.includes('lumbar') || subStr.includes('spine')) return true;
+      if (nameStr.includes('hyperextension') || nameStr.includes('deadlift') || nameStr.includes('good morning')) return true;
+      return false;
+    }
+
+    // Specific rules for Shoulders sub-muscles
+    if (targetSub === 'Front') {
+      if (subStr.includes('front') || subStr.includes('anterior')) return true;
+      if (nameStr.includes('front raise') || nameStr.includes('military press') || nameStr.includes('overhead barbell') || nameStr.includes('arnold press')) return true;
+      return false;
+    }
+    if (targetSub === 'Lateral') {
+      if (subStr.includes('lateral') || subStr.includes('side') || subStr.includes('medial')) return true;
+      if (nameStr.includes('lateral raise') || nameStr.includes('side raise')) return true;
+      return false;
+    }
+    if (targetSub === 'Rear') {
+      if (subStr.includes('rear') || subStr.includes('posterior')) return true;
+      if (nameStr.includes('rear delt') || nameStr.includes('reverse fly') || nameStr.includes('face pull')) return true;
+      return false;
+    }
+
+    // Specific rules for Arms sub-muscles
+    if (targetSub === 'Biceps') {
+      if (subStr.includes('bicep') || subStr.includes('brachii') || subStr.includes('brachialis')) return true;
+      if (nameStr.includes('curl') && !nameStr.includes('wrist') && !nameStr.includes('leg curl')) return true;
+      return false;
+    }
+    if (targetSub === 'Triceps') {
+      if (subStr.includes('tricep')) return true;
+      if (nameStr.includes('tricep') || nameStr.includes('skull crusher') || nameStr.includes('pushdown')) return true;
+      return false;
+    }
+    if (targetSub === 'Forearms') {
+      if (subStr.includes('forearm') || subStr.includes('wrist') || subStr.includes('grip')) return true;
+      if (nameStr.includes('wrist curl') || nameStr.includes('reverse curl') || nameStr.includes('farmer')) return true;
+      return false;
+    }
+
+    // Specific rules for Legs sub-muscles
+    if (targetSub === 'Quads') {
+      if (subStr.includes('quad')) return true;
+      if (nameStr.includes('squat') || nameStr.includes('leg extension') || nameStr.includes('leg press') || nameStr.includes('lunge')) return true;
+      return false;
+    }
+    if (targetSub === 'Hamstrings') {
+      if (subStr.includes('hamstring') || subStr.includes('biceps femoris')) return true;
+      if (nameStr.includes('leg curl') || nameStr.includes('romanian deadlift') || nameStr.includes('rdl') || nameStr.includes('nordic')) return true;
+      return false;
+    }
+    if (targetSub === 'Glutes') {
+      if (subStr.includes('glute')) return true;
+      if (nameStr.includes('hip thrust') || nameStr.includes('glute') || nameStr.includes('kickback')) return true;
+      return false;
+    }
+    if (targetSub === 'Calves') {
+      if (subStr.includes('calf') || subStr.includes('calves') || subStr.includes('gastrocnemius') || subStr.includes('soleus')) return true;
+      if (nameStr.includes('calf raise')) return true;
+      return false;
+    }
+
+    // Specific rules for Core sub-muscles
+    if (targetSub === 'Abs') {
+      if ((subStr.includes('abs') || subStr.includes('rectus abdominis') || subStr === 'ab' || subStr === 'core') && !subStr.includes('abductor')) return true;
+      if (nameStr.includes('crunch') || nameStr.includes('leg raise') || nameStr.includes('ab wheel') || nameStr.includes('plank')) return true;
+      return false;
+    }
+    if (targetSub === 'Obliques') {
+      if (subStr.includes('oblique')) return true;
+      if (nameStr.includes('twist') || nameStr.includes('woodchopper') || nameStr.includes('side plank')) return true;
+      return false;
+    }
+
+    // Fallback guarded substring matching
+    if (subClean.length >= 3 && targetClean.length >= 3) {
+      if (subClean.includes(targetClean) || targetClean.includes(subClean)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   function generatePlanWorkouts(selectedMajors, selectedSubs, count) {
+    const targetCount = parseInt(count, 10);
+    if (isNaN(targetCount) || targetCount <= 0 || !Array.isArray(selectedMajors) || selectedMajors.length === 0) {
+      return [];
+    }
+
+    // Deduplicate and sanitize selected majors
+    const uniqueMajors = Array.from(new Set(
+      selectedMajors
+        .filter(m => typeof m === 'string' && m.trim().length > 0)
+        .map(m => m.trim())
+    ));
+
+    if (uniqueMajors.length === 0) {
+      return [];
+    }
+
     const workouts = [];
     const chosenNames = new Set();
+    const subsMap = selectedSubs || {};
 
-    // Build pools for each selected major muscle group
-    const majorPools = {};
-    selectedMajors.forEach(major => {
-      const majorSubs = selectedSubs[major] || [];
-      const exercisesForMajor = [];
+    // 1. Build stratified pools: major -> sub -> list of exercise candidates
+    const subPoolsByMajor = {};
+    const targetSubsByMajor = {};
 
-      // Check curated list first
+    uniqueMajors.forEach(major => {
+      const canonicalSubs = SUB_MUSCLE_MAP[major] || [];
+      const userPickedSubs = Array.isArray(subsMap[major]) ? subsMap[major] : [];
+
+      // If user selected specific sub-muscles for this major, use them;
+      // Otherwise, default to ALL canonical sub-muscles to balance the full muscle group.
+      let rawTargetSubs = userPickedSubs.length > 0 ? userPickedSubs : canonicalSubs;
+      let targetSubs = Array.from(new Set(
+        rawTargetSubs.filter(s => typeof s === 'string' && s.trim().length > 0).map(s => s.trim())
+      ));
+      if (targetSubs.length === 0) {
+        targetSubs = ['General'];
+      }
+
+      // Preserve canonical anatomical ordering if present
+      if (canonicalSubs.length > 0) {
+        targetSubs.sort((a, b) => {
+          const idxA = canonicalSubs.indexOf(a);
+          const idxB = canonicalSubs.indexOf(b);
+          if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+          if (idxA !== -1) return -1;
+          if (idxB !== -1) return 1;
+          return a.localeCompare(b);
+        });
+      }
+
+      targetSubsByMajor[major] = targetSubs;
+      subPoolsByMajor[major] = {};
+
       const curatedForMajor = CURATED_EXERCISES[major] || {};
-      const subKeys = Object.keys(curatedForMajor);
 
-      subKeys.forEach(subKey => {
-        // If user picked specific sub-muscles, only include matching sub-muscles
-        if (majorSubs.length > 0 && !majorSubs.includes(subKey)) {
-          return;
-        }
-        const list = curatedForMajor[subKey] || [];
-        list.forEach(ex => {
-          exercisesForMajor.push({
+      targetSubs.forEach(subKey => {
+        const pool = [];
+        const curatedList = curatedForMajor[subKey] || [];
+
+        curatedList.forEach(ex => {
+          pool.push({
             name: ex.name,
-            sub: ex.sub,
-            major: ex.major,
+            sub: ex.sub || subKey,
+            major: ex.major || major,
             sets: ex.defaultSets || 3,
             reps: ex.defaultReps || 24,
             completed: false
           });
         });
+
+        // Supplement with window.EXERCISES_LIBRARY if available in runtime
+        if (typeof window !== 'undefined' && Array.isArray(window.EXERCISES_LIBRARY) && window.EXERCISES_LIBRARY.length > 0) {
+          window.EXERCISES_LIBRARY.forEach(libEx => {
+            if (libEx.category && libEx.category.toLowerCase() === major.toLowerCase()) {
+              if (matchesSubMuscle(subKey, libEx.sub, libEx.name, major)) {
+                if (!pool.some(e => e.name.toLowerCase() === libEx.name.toLowerCase())) {
+                  pool.push({
+                    name: libEx.name,
+                    sub: subKey,
+                    major: major,
+                    sets: 3,
+                    reps: 24,
+                    completed: false
+                  });
+                }
+              }
+            }
+          });
+        }
+
+        subPoolsByMajor[major][subKey] = pool;
       });
-
-      // Also search EXERCISES_LIBRARY in window if loaded
-      if (Array.isArray(window.EXERCISES_LIBRARY) && window.EXERCISES_LIBRARY.length > 0) {
-        window.EXERCISES_LIBRARY.forEach(libEx => {
-          if (libEx.category && libEx.category.toLowerCase() === major.toLowerCase()) {
-            const libSub = libEx.sub || '';
-            let matchesSub = true;
-            if (majorSubs.length > 0) {
-              matchesSub = majorSubs.some(s => libSub.toLowerCase().includes(s.toLowerCase().replace(/[^a-z]/g, '')));
-            }
-            if (matchesSub && !exercisesForMajor.some(e => e.name.toLowerCase() === libEx.name.toLowerCase())) {
-              exercisesForMajor.push({
-                name: libEx.name,
-                sub: majorSubs.length > 0 ? majorSubs[0] : (libEx.sub || major),
-                major: major,
-                sets: 3,
-                reps: 24,
-                completed: false
-              });
-            }
-          }
-        });
-      }
-
-      majorPools[major] = exercisesForMajor;
     });
 
-    // Distribute `count` workouts fairly across all selected major muscles
-    let pointer = 0;
-    let guard = 0;
-    while (workouts.length < count && guard < 100) {
-      guard++;
-      const currentMajor = selectedMajors[pointer % selectedMajors.length];
-      const pool = majorPools[currentMajor] || [];
+    // 2. Stratified Round-Robin Allocation:
+    // Tracks current sub-muscle pointer and usage counter per (major, sub)
+    const subPointers = {};
+    const subUsageCount = {};
+    uniqueMajors.forEach(major => {
+      subPointers[major] = 0;
+      subUsageCount[major] = {};
+      targetSubsByMajor[major].forEach(sub => {
+        subUsageCount[major][sub] = 0;
+      });
+    });
 
-      // Find an exercise not yet picked
-      const candidate = pool.find(e => !chosenNames.has(e.name.toLowerCase()));
+    let majorPointer = 0;
+    let guard = 0;
+    const maxIterations = targetCount * 25 + 200;
+
+    while (workouts.length < targetCount && guard < maxIterations) {
+      guard++;
+      const currentMajor = uniqueMajors[majorPointer % uniqueMajors.length];
+      const targetSubs = targetSubsByMajor[currentMajor];
+
+      // Determine the target sub-muscle for this major turn
+      const currentSub = targetSubs[subPointers[currentMajor] % targetSubs.length];
+      subPointers[currentMajor]++;
+
+      const pool = (subPoolsByMajor[currentMajor] && subPoolsByMajor[currentMajor][currentSub]) || [];
+
+      // Try finding an unpicked unique movement in this sub-muscle's pool
+      let candidate = pool.find(e => !chosenNames.has(e.name.toLowerCase()));
+
       if (candidate) {
         chosenNames.add(candidate.name.toLowerCase());
+        subUsageCount[currentMajor][currentSub] = (subUsageCount[currentMajor][currentSub] || 0) + 1;
         workouts.push({
-          id: `gp_ex_${workouts.length + 1}_${Date.now()}`,
+          id: `gp_ex_${workouts.length + 1}_${Date.now()}_${workouts.length}`,
           name: candidate.name,
-          sub: candidate.sub,
-          major: candidate.major,
+          sub: candidate.sub || currentSub,
+          major: candidate.major || currentMajor,
           sets: candidate.sets || 3,
           reps: candidate.reps || 24,
           completed: false
         });
       } else if (pool.length > 0) {
-        // Reuse with index variant if requested count exceeds available unique movements
-        const fallback = pool[workouts.length % pool.length];
+        // Fallback: If unique movements in this sub-muscle are exhausted, cycle through with Set B, Set C variant
+        const usedCount = subUsageCount[currentMajor][currentSub] || 0;
+        subUsageCount[currentMajor][currentSub] = usedCount + 1;
+        const fallback = pool[usedCount % pool.length];
+        const setSuffix = Math.floor(usedCount / pool.length);
+        const letter = String.fromCharCode(65 + Math.min(setSuffix, 25)); // Set B, Set C...
         workouts.push({
-          id: `gp_ex_${workouts.length + 1}_${Date.now()}`,
-          name: `${fallback.name} (Set B)`,
-          sub: fallback.sub,
-          major: fallback.major,
+          id: `gp_ex_${workouts.length + 1}_${Date.now()}_${workouts.length}`,
+          name: `${fallback.name} (Set ${letter})`,
+          sub: fallback.sub || currentSub,
+          major: fallback.major || currentMajor,
           sets: fallback.sets || 3,
           reps: fallback.reps || 24,
           completed: false
         });
       } else {
-        // Fallback default
+        // Safe general fallback if sub pool has 0 items
+        const usedCount = subUsageCount[currentMajor][currentSub] || 0;
+        subUsageCount[currentMajor][currentSub] = usedCount + 1;
+        const nameSuffix = usedCount > 0 ? ` (Movement ${usedCount + 1})` : '';
         workouts.push({
-          id: `gp_ex_${workouts.length + 1}_${Date.now()}`,
-          name: `${currentMajor} Compound Lift`,
-          sub: 'General',
+          id: `gp_ex_${workouts.length + 1}_${Date.now()}_${workouts.length}`,
+          name: `${currentMajor} Compound Movement${nameSuffix}`,
+          sub: currentSub || 'General',
           major: currentMajor,
           sets: 3,
           reps: 24,
           completed: false
         });
       }
-      pointer++;
+
+      majorPointer++;
     }
 
     return workouts;
@@ -426,9 +619,14 @@
               <h3 class="gp-section-title">Target Muscle Groups (Multi-Select)</h3>
               <p class="gp-section-desc">Select major body parts for today's routine (e.g. Chest + Arms for Push Day).</p>
             </div>
-            <button type="button" class="gp-text-btn" id="gpDeselectAllMusclesBtn">
-              ✕ Deselect All
-            </button>
+            <div class="gp-section-actions">
+              <button type="button" class="gp-text-btn gp-select-all-btn" id="gpSelectAllMusclesBtn">
+                ✓ Select All
+              </button>
+              <button type="button" class="gp-text-btn" id="gpDeselectAllMusclesBtn">
+                ✕ Deselect All
+              </button>
+            </div>
           </div>
 
           <div class="gp-chips-flow" id="gpMajorMusclesContainer">
@@ -456,9 +654,14 @@
               <p class="gp-section-desc">Fine-tune target heads and regions, or leave unselected to balance the full muscle group.</p>
             </div>
             ${draftState.selectedMajors.length > 0 ? `
-              <button type="button" class="gp-text-btn" id="gpDeselectAllSubsBtn">
-                ✕ Select None
-              </button>
+              <div class="gp-section-actions">
+                <button type="button" class="gp-text-btn gp-select-all-btn" id="gpSelectAllSubsBtn">
+                  ✓ Select All
+                </button>
+                <button type="button" class="gp-text-btn" id="gpDeselectAllSubsBtn">
+                  ✕ Select None
+                </button>
+              </div>
             ` : ''}
           </div>
 
@@ -536,6 +739,18 @@
       };
     });
 
+    // Step A: Select All Muscles Button
+    const selectAllMusclesBtn = document.getElementById('gpSelectAllMusclesBtn');
+    if (selectAllMusclesBtn) {
+      selectAllMusclesBtn.onclick = () => {
+        draftState.selectedMajors = [...MAJOR_MUSCLE_GROUPS];
+        draftState.selectedMajors.forEach(m => {
+          draftState.selectedSubs[m] = [];
+        });
+        renderPlannerSetupForm();
+      };
+    }
+
     // Step A: Deselect All Muscles Button
     const deselectAllBtn = document.getElementById('gpDeselectAllMusclesBtn');
     if (deselectAllBtn) {
@@ -563,6 +778,17 @@
         renderPlannerSetupForm();
       };
     });
+
+    // Step B: Select All Sub-Muscles
+    const selectAllSubsBtn = document.getElementById('gpSelectAllSubsBtn');
+    if (selectAllSubsBtn) {
+      selectAllSubsBtn.onclick = () => {
+        draftState.selectedMajors.forEach(m => {
+          draftState.selectedSubs[m] = [...(SUB_MUSCLE_MAP[m] || [])];
+        });
+        renderPlannerSetupForm();
+      };
+    }
 
     // Step B: Deselect All Sub-Muscles
     const deselectSubsBtn = document.getElementById('gpDeselectAllSubsBtn');
@@ -1025,17 +1251,37 @@
     }
   }
 
-  // Expose to window
-  window.DailyGymPlanner = {
-    render: renderGymPlannerView,
-    getStoredPlan: getStoredPlan,
-    clearPlan: clearStoredPlan,
-    resetDraft: resetDraftState,
-    draftState: draftState,
-    MAJOR_MUSCLE_GROUPS: MAJOR_MUSCLE_GROUPS,
-    SUB_MUSCLE_MAP: SUB_MUSCLE_MAP,
-    MET_MAP: MET_MAP
-  };
-  window.renderGymPlannerView = renderGymPlannerView;
+  // Expose to window / environment
+  if (typeof window !== 'undefined') {
+    window.DailyGymPlanner = {
+      render: renderGymPlannerView,
+      getStoredPlan: getStoredPlan,
+      clearPlan: clearStoredPlan,
+      resetDraft: resetDraftState,
+      draftState: draftState,
+      MAJOR_MUSCLE_GROUPS: MAJOR_MUSCLE_GROUPS,
+      SUB_MUSCLE_MAP: SUB_MUSCLE_MAP,
+      MET_MAP: MET_MAP,
+      CURATED_EXERCISES: CURATED_EXERCISES,
+      generatePlanWorkouts: generatePlanWorkouts,
+      matchesSubMuscle: matchesSubMuscle
+    };
+    window.renderGymPlannerView = renderGymPlannerView;
+  }
 
-})(window, document);
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+      MAJOR_MUSCLE_GROUPS,
+      SUB_MUSCLE_MAP,
+      MET_MAP,
+      CURATED_EXERCISES,
+      generatePlanWorkouts,
+      matchesSubMuscle,
+      getStoredPlan,
+      clearPlan: clearStoredPlan,
+      resetDraft: resetDraftState,
+      draftState
+    };
+  }
+
+})(typeof window !== 'undefined' ? window : (typeof global !== 'undefined' ? global : this), typeof document !== 'undefined' ? document : null);

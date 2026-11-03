@@ -12257,6 +12257,12 @@ html.dark .gp-step-pill,
   line-height: 1.45;
 }
 
+.gp-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .gp-text-btn {
   background: transparent;
   border: none;
@@ -12274,6 +12280,14 @@ html.dark .gp-step-pill,
   background: rgba(220, 38, 38, 0.1);
 }
 
+.gp-text-btn.gp-select-all-btn {
+  color: #2563eb;
+}
+
+.gp-text-btn.gp-select-all-btn:hover {
+  background: rgba(37, 99, 235, 0.1);
+}
+
 html.dark .gp-text-btn,
 [data-theme="dark"] .gp-text-btn {
   color: #f87171;
@@ -12282,6 +12296,16 @@ html.dark .gp-text-btn,
 html.dark .gp-text-btn:hover,
 [data-theme="dark"] .gp-text-btn:hover {
   background: rgba(248, 113, 113, 0.15);
+}
+
+html.dark .gp-text-btn.gp-select-all-btn,
+[data-theme="dark"] .gp-text-btn.gp-select-all-btn {
+  color: #38bdf8;
+}
+
+html.dark .gp-text-btn.gp-select-all-btn:hover,
+[data-theme="dark"] .gp-text-btn.gp-select-all-btn:hover {
+  background: rgba(56, 189, 248, 0.15);
 }
 
 /* Chip Buttons (Major & Sub Muscles) */
