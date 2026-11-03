@@ -12260,7 +12260,7 @@ html.dark .gp-step-pill,
 .gp-text-btn {
   background: transparent;
   border: none;
-  color: #ef4444;
+  color: #dc2626;
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
@@ -12271,7 +12271,17 @@ html.dark .gp-step-pill,
 }
 
 .gp-text-btn:hover {
-  background: rgba(239, 68, 68, 0.1);
+  background: rgba(220, 38, 38, 0.1);
+}
+
+html.dark .gp-text-btn,
+[data-theme="dark"] .gp-text-btn {
+  color: #f87171;
+}
+
+html.dark .gp-text-btn:hover,
+[data-theme="dark"] .gp-text-btn:hover {
+  background: rgba(248, 113, 113, 0.15);
 }
 
 /* Chip Buttons (Major & Sub Muscles) */
@@ -12348,10 +12358,10 @@ html.dark .gp-major-chip.active,
 
 html.dark .gp-sub-chip.active,
 [data-theme="dark"] .gp-sub-chip.active {
-  background: #10b981 !important;
-  border-color: #34d399 !important;
+  background: #059669 !important;
+  border-color: #10b981 !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
 }
 
 .gp-chip-check {
@@ -12525,6 +12535,13 @@ html.dark .gp-stepper-arrow-btn:hover,
 
 .gp-stepper-arrow-btn:active {
   background: rgba(37, 99, 235, 0.2);
+}
+
+.gp-stepper-symbol {
+  font-size: 11px;
+  line-height: 1;
+  display: inline-block;
+  user-select: none;
 }
 
 .gp-stepper-hint {
@@ -12796,10 +12813,10 @@ html.dark .gp-check-btn,
 }
 
 .gp-check-btn.checked {
-  background: #10b981 !important;
-  border-color: #059669 !important;
+  background: #059669 !important;
+  border-color: #047857 !important;
   color: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.3);
 }
 
 .gp-row-info {
@@ -12942,19 +12959,19 @@ html.dark .gp-inline-input:focus,
   font-size: 1.1rem;
   font-weight: 800;
   border-radius: 14px;
-  background: #10b981;
+  background: #059669;
   color: #ffffff;
   border: none;
   cursor: pointer;
-  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+  box-shadow: 0 4px 16px rgba(5, 150, 105, 0.35);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   min-height: 48px;
 }
 
 .gp-finish-btn:hover {
-  background: #059669;
+  background: #047857;
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45);
+  box-shadow: 0 8px 24px rgba(5, 150, 105, 0.45);
 }
 
 /* ==========================================================================

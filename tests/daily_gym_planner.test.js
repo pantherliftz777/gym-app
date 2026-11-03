@@ -140,6 +140,13 @@ async function testDailyGymPlanner() {
     assert(downBtnRect.height >= 44 && downBtnRect.width >= 44, `Down stepper button >= 44px (got ${downBtnRect.width}x${downBtnRect.height})`);
     console.log(`  [PASS] Stepper touch targets verified: Up (${upBtnRect.width}x${upBtnRect.height}px), Down (${downBtnRect.width}x${downBtnRect.height}px) >= 44px.`);
 
+    // Verify upward and downward triangle stepper symbols
+    const upSymbol = await page.$eval('#gpStepperUpBtn', el => el.textContent.trim());
+    const downSymbol = await page.$eval('#gpStepperDownBtn', el => el.textContent.trim());
+    assert.strictEqual(upSymbol, '▲', 'Upward stepper button displays ▲');
+    assert.strictEqual(downSymbol, '▼', 'Downward stepper button displays ▼');
+    console.log('  [PASS] Stacked upward ▲ and downward ▼ stepper buttons verified.');
+
     // Check CTA disabled when count is 0
     let isCtaDisabled = await page.$eval('#gpCreatePlanBtn', el => el.hasAttribute('disabled'));
     assert(isCtaDisabled, 'Create 1-Day Plan button is disabled when count is 0');
@@ -151,6 +158,18 @@ async function testDailyGymPlanner() {
     await new Promise(r => setTimeout(r, 100));
     stepperVal = await page.$eval('#gpWorkoutCountInput', el => el.value);
     assert.strictEqual(stepperVal, '3', 'Stepper incremented to 3');
+
+    // Test ArrowUp and ArrowDown keyboard navigation on stepper
+    await page.focus('#gpWorkoutCountInput');
+    await page.keyboard.press('ArrowUp');
+    await new Promise(r => setTimeout(r, 50));
+    stepperVal = await page.$eval('#gpWorkoutCountInput', el => el.value);
+    assert.strictEqual(stepperVal, '4', 'Keyboard ArrowUp incremented stepper to 4');
+
+    await page.keyboard.press('ArrowDown');
+    await new Promise(r => setTimeout(r, 50));
+    stepperVal = await page.$eval('#gpWorkoutCountInput', el => el.value);
+    assert.strictEqual(stepperVal, '3', 'Keyboard ArrowDown decremented stepper back to 3');
 
     // Check CTA enabled when count > 0 and muscles selected
     isCtaDisabled = await page.$eval('#gpCreatePlanBtn', el => el.hasAttribute('disabled'));
@@ -296,7 +315,31 @@ async function testDailyGymPlanner() {
     const history = await page.evaluate(() => JSON.parse(localStorage.getItem('ff_gym_planner_history') || '[]'));
     assert(history.length >= 1, 'Workout session archived to history');
     assert.strictEqual(history[0].totalTimeSeconds, 720, 'Archived session contains correct total time');
-    console.log('  [PASS] Session archived to history and planner reset for next day.');
+
+    // Verify planner state has fully reset to fresh setup
+    const resetStepperVal = await page.$eval('#gpWorkoutCountInput', el => el.value);
+    assert.strictEqual(resetStepperVal, '0', 'Planner count reset to 0 after session archived');
+    const resetMajorsCount = await page.$$eval('.gp-major-chip.active', chips => chips.length);
+    assert.strictEqual(resetMajorsCount, 0, 'Major muscle selections cleared after session archived');
+    const isCreateDisabledAfterDismiss = await page.$eval('#gpCreatePlanBtn', el => el.hasAttribute('disabled'));
+    assert(isCreateDisabledAfterDismiss, 'Create button is disabled after session archived');
+    console.log('  [PASS] Session archived to history and planner fully reset to fresh setup.');
+
+    // Test Escape key dismisses celebration modal
+    await page.click('.gp-major-chip[data-major="Core"]');
+    await page.$eval('#gpWorkoutCountInput', el => {
+      el.value = '1';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.click('#gpCreatePlanBtn');
+    await new Promise(r => setTimeout(r, 300));
+    await page.click('#gpFinishWorkoutBtn');
+    await new Promise(r => setTimeout(r, 300));
+    assert(await page.$eval('#gpCelebrationModal', el => el.style.display !== 'none'), 'Modal opened again');
+    await page.keyboard.press('Escape');
+    await new Promise(r => setTimeout(r, 300));
+    assert(await page.$eval('#gpCelebrationModal', el => el.style.display === 'none'), 'Escape key dismissed celebration modal');
+    console.log('  [PASS] Accessible Escape key dismissal for celebration modal verified.');
 
     console.log('\n[TEST 7] Mobile Viewport Responsiveness (375px) & Contrast:');
     await page.setViewport({ width: 375, height: 812 });

@@ -159,6 +159,12 @@
     workoutCount: 0
   };
 
+  function resetDraftState() {
+    draftState.selectedMajors = [];
+    draftState.selectedSubs = {};
+    draftState.workoutCount = 0;
+  }
+
   // LocalStorage keys
   const STORAGE_KEY_PLAN = 'ff_daily_gym_plan';
   const STORAGE_KEY_HISTORY = 'ff_gym_planner_history';
@@ -174,6 +180,7 @@
       // Single-Day Lifespan Rule: If stored date !== today, reset to fresh planner
       if (plan.date !== getTodayIsoDate()) {
         localStorage.removeItem(STORAGE_KEY_PLAN);
+        resetDraftState();
         return null;
       }
       return plan;
@@ -195,6 +202,7 @@
     try {
       localStorage.removeItem(STORAGE_KEY_PLAN);
     } catch (e) {}
+    resetDraftState();
   }
 
   // Escape HTML helper
@@ -483,10 +491,10 @@
               />
               <div class="gp-stepper-btns">
                 <button type="button" id="gpStepperUpBtn" class="gp-stepper-arrow-btn" aria-label="Increase workout count">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                  <span class="gp-stepper-symbol" aria-hidden="true">▲</span>
                 </button>
                 <button type="button" id="gpStepperDownBtn" class="gp-stepper-arrow-btn" aria-label="Decrease workout count">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  <span class="gp-stepper-symbol" aria-hidden="true">▼</span>
                 </button>
               </div>
             </div>
@@ -573,13 +581,15 @@
     const downBtn = document.getElementById('gpStepperDownBtn');
     const createBtn = document.getElementById('gpCreatePlanBtn');
 
-    const updateCount = (newVal) => {
+    const updateCount = (newVal, shouldSyncInput = true) => {
       let v = parseInt(newVal, 10);
       if (isNaN(v)) v = 0;
       if (v < 0) v = 0;
       if (v > 10) v = 10;
       draftState.workoutCount = v;
-      if (countInput) countInput.value = v;
+      if (shouldSyncInput && countInput) {
+        countInput.value = v;
+      }
 
       // Update CTA disabled state without losing focus
       const disabled = draftState.workoutCount <= 0 || draftState.selectedMajors.length === 0;
@@ -599,19 +609,53 @@
     };
 
     if (countInput) {
-      countInput.oninput = (e) => updateCount(e.target.value);
-      countInput.onchange = (e) => updateCount(e.target.value);
+      countInput.oninput = (e) => {
+        const raw = e.target.value;
+        if (raw === '') {
+          draftState.workoutCount = 0;
+          updateCount(0, false);
+          return;
+        }
+        let v = parseInt(raw, 10);
+        if (isNaN(v)) v = 0;
+        if (v < 0) v = 0;
+        if (v > 10) v = 10;
+        e.target.value = v;
+        updateCount(v, false);
+      };
+      countInput.onchange = (e) => {
+        let v = parseInt(e.target.value, 10);
+        if (isNaN(v) || v < 0) v = 0;
+        if (v > 10) v = 10;
+        countInput.value = v;
+        updateCount(v, true);
+      };
+      countInput.onblur = (e) => {
+        if (e.target.value === '' || isNaN(parseInt(e.target.value, 10))) {
+          countInput.value = '0';
+          updateCount(0, true);
+        }
+      };
+      countInput.onkeydown = (e) => {
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          updateCount(draftState.workoutCount + 1, true);
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          updateCount(draftState.workoutCount - 1, true);
+        }
+      };
     }
 
     if (upBtn) {
       upBtn.onclick = () => {
-        updateCount(draftState.workoutCount + 1);
+        updateCount(draftState.workoutCount + 1, true);
       };
     }
 
     if (downBtn) {
       downBtn.onclick = () => {
-        updateCount(draftState.workoutCount - 1);
+        updateCount(draftState.workoutCount - 1, true);
       };
     }
 
@@ -770,6 +814,15 @@
         plan.workouts[idx].sets = val;
         saveStoredPlan(plan);
       };
+      input.onblur = (e) => {
+        const idx = parseInt(e.target.dataset.idx, 10);
+        let val = parseInt(e.target.value, 10);
+        if (isNaN(val) || val < 1) {
+          e.target.value = 1;
+          plan.workouts[idx].sets = 1;
+          saveStoredPlan(plan);
+        }
+      };
     });
 
     // Inline Reps changes
@@ -780,6 +833,15 @@
         if (isNaN(val) || val < 1) val = 1;
         plan.workouts[idx].reps = val;
         saveStoredPlan(plan);
+      };
+      input.onblur = (e) => {
+        const idx = parseInt(e.target.dataset.idx, 10);
+        let val = parseInt(e.target.value, 10);
+        if (isNaN(val) || val < 1) {
+          e.target.value = 1;
+          plan.workouts[idx].reps = 1;
+          saveStoredPlan(plan);
+        }
       };
     });
 
@@ -845,7 +907,7 @@
 
       // Rep intensity factor (benchmark ~10 reps/set)
       const repRatio = reps / (sets * 10);
-      const repFactor = Math.min(1.5, Math.max(0.6, repRatio));
+      const repFactor = Math.min(3.5, Math.max(0.4, repRatio));
 
       const cal = met * weightKg * durationHours * repFactor;
       totalCalories += cal;
@@ -900,27 +962,39 @@
       window.soundFX.pop();
     }
 
+    // Dismiss helper: archives session, clears plan, resets draft state, closes modal
+    let dismissed = false;
+    const handleDismiss = () => {
+      if (dismissed) return;
+      dismissed = true;
+      archiveSession(summary);
+      clearStoredPlan();
+      modal.style.display = 'none';
+      modal.classList.remove('open');
+      renderGymPlannerView();
+      if (window.showToast) {
+        window.showToast('Workout archived to history! Great effort today.');
+      }
+      document.removeEventListener('keydown', handleKeydown);
+    };
+
+    const handleKeydown = (e) => {
+      if (e.key === 'Escape' && modal.style.display !== 'none') {
+        handleDismiss();
+      }
+    };
+    document.addEventListener('keydown', handleKeydown);
+
+    modal.onclick = (e) => {
+      if (e.target === modal) {
+        handleDismiss();
+      }
+    };
+
     // Dismiss Button Handler
     const dismissBtn = document.getElementById('gpDismissCelebrationBtn');
     if (dismissBtn) {
-      dismissBtn.onclick = () => {
-        // Archive session to history
-        archiveSession(summary);
-
-        // Reset planner for next day
-        clearStoredPlan();
-
-        // Close modal
-        modal.style.display = 'none';
-        modal.classList.remove('open');
-
-        // Re-render fresh planner setup
-        renderGymPlannerView();
-
-        if (window.showToast) {
-          window.showToast('Workout archived to history! Great effort today.');
-        }
-      };
+      dismissBtn.onclick = handleDismiss;
     }
   }
 
@@ -956,6 +1030,7 @@
     render: renderGymPlannerView,
     getStoredPlan: getStoredPlan,
     clearPlan: clearStoredPlan,
+    resetDraft: resetDraftState,
     draftState: draftState,
     MAJOR_MUSCLE_GROUPS: MAJOR_MUSCLE_GROUPS,
     SUB_MUSCLE_MAP: SUB_MUSCLE_MAP,
