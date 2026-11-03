@@ -2,8 +2,8 @@
 (function () {
   'use strict';
 
-  // Feature definition fallback if not loaded from window.GYM_SHOWCASE_FEATURES or window.GYM_FEATURES
-  const FEATURES = window.GYM_SHOWCASE_FEATURES || window.GYM_FEATURES || {
+  // Feature definition fallback if not loaded from window.GYM_FEATURES or window.GYM_SHOWCASE_FEATURES
+  const FEATURES = window.GYM_FEATURES || window.GYM_SHOWCASE_FEATURES || {
     workoutTracking: {
       id: "workoutTracking",
       name: "Live Workout Tracker",
@@ -68,8 +68,35 @@
       description: "Direct messaging, video form check submissions, and weekly check-in feedback from certified trainers.",
       status: "beta",
       badgeVariant: "beta",
+      tier: "beta",
       actionRoute: "/app/messages",
       icon: "💬"
+    },
+    voiceRecipeStudio: {
+      id: "voiceRecipeStudio",
+      name: "Voice-Dictated Recipe Studio",
+      tagline: "Freeform voice-dictated recipe builder with instant macro calculations & PDF export",
+      category: "nutrition",
+      description: "Hands-free voice recognition parses spoken culinary instructions, extracts gram quantities, and exports branded nutrition PDFs.",
+      status: "beta",
+      badgeVariant: "beta",
+      tier: "beta",
+      actionRoute: "/app/recipe-studio",
+      technicalReason: "Web Speech API microphone acoustic model undergoing accent calibration.",
+      icon: "🎙️"
+    },
+    barcodeScanner: {
+      id: "barcodeScanner",
+      name: "Product Barcode Scanner & Vault",
+      tagline: "Camera scanner with manual barcode digit entry & OpenFoodFacts telemetry",
+      category: "nutrition",
+      description: "High-speed camera barcode recognizer paired with a manual 13-digit numeric fallback keypad and instant nutrition inspection.",
+      status: "beta",
+      badgeVariant: "beta",
+      tier: "beta",
+      actionRoute: "/app/barcode-scanner",
+      technicalReason: "Barcode continuous autofocus camera stream optimized for low-light gym floors.",
+      icon: "📷"
     },
     wearableSync: {
       id: "wearableSync",
@@ -79,6 +106,7 @@
       description: "Direct Bluetooth Low Energy (BLE) and HealthKit integration to stream live heart rate and recovery metrics.",
       status: "coming-soon",
       badgeVariant: "coming-soon",
+      tier: "coming-soon",
       technicalReason: "Apple HealthKit & Whoop API developer verification is currently in staging review.",
       estimatedArrival: "Q2 2026",
       icon: "⌚"
@@ -91,6 +119,7 @@
       description: "Generates weekly meal prep recipes matching exact gram targets with 1-click Instacart grocery export.",
       status: "coming-soon",
       badgeVariant: "coming-soon",
+      tier: "coming-soon",
       technicalReason: "Local dietary constraint recommendation model undergoing accuracy verification.",
       estimatedArrival: "Q3 2026",
       icon: "🍲"
@@ -103,6 +132,7 @@
       description: "Transforms a 10-second turntable video into a millimeter-accurate 3D body avatar with tape measurement comparisons.",
       status: "coming-soon",
       badgeVariant: "coming-soon",
+      tier: "coming-soon",
       technicalReason: "Requires WebGPU NeRF avatar reconstruction engine currently in development.",
       estimatedArrival: "Q3 2026",
       icon: "🧬"
@@ -115,6 +145,7 @@
       description: "Privacy-preserving BLE beacon heatmaps showing current gym floor traffic and equipment availability.",
       status: "coming-soon",
       badgeVariant: "coming-soon",
+      tier: "coming-soon",
       technicalReason: "Hardware optical turnstile sensors are being deployed at gym locations.",
       estimatedArrival: "Q2 2026",
       icon: "📊"
@@ -128,6 +159,8 @@
     macroCalculator: "🥗",
     formCorrectionAi: "👁️",
     trainerChat: "💬",
+    voiceRecipeStudio: "🎙️",
+    barcodeScanner: "📷",
     wearableSync: "⌚",
     mealPlanAi: "🍲",
     bodyScan3D: "🧬",
@@ -175,10 +208,37 @@
     }
   }
 
+  let currentTierTab = 'all';
+
+  // Canonical tier groups for showcase filtering
+  const CANONICAL_SHOWCASE_LIVE = ['workoutTracking', 'classBooking', 'macroCalculator', 'qrEntry'];
+  const CANONICAL_SHOWCASE_BETA = ['formCorrectionAi', 'trainerChat', 'voiceRecipeStudio', 'barcodeScanner'];
+  const CANONICAL_SHOWCASE_COMING_SOON = ['wearableSync', 'mealPlanAi', 'bodyScan3D', 'gymCrowdMeter'];
+  const CANONICAL_DEFAULT_SHOWCASE = [
+    'workoutTracking', 'classBooking', 'qrEntry', 'macroCalculator',
+    'formCorrectionAi', 'trainerChat', 'wearableSync', 'mealPlanAi',
+    'bodyScan3D', 'gymCrowdMeter'
+  ];
+
   // Tab Filtering
   function filterFeatures() {
     const list = Object.values(FEATURES);
     return list.filter(f => {
+      // 1. Tier filtering
+      if (currentTierTab === 'live') {
+        return CANONICAL_SHOWCASE_LIVE.includes(f.id);
+      }
+      if (currentTierTab === 'beta') {
+        return CANONICAL_SHOWCASE_BETA.includes(f.id);
+      }
+      if (currentTierTab === 'coming-soon') {
+        return CANONICAL_SHOWCASE_COMING_SOON.includes(f.id);
+      }
+
+      // Default Showcase Display (10 core capabilities when All Tiers is active)
+      if (!CANONICAL_DEFAULT_SHOWCASE.includes(f.id)) return false;
+
+      // 2. Category filtering
       if (currentTab === 'all') return true;
       if (currentTab === 'workouts-ai') {
         return f.id === 'workoutTracking' || f.id === 'formCorrectionAi' || f.id === 'bodyScan3D' || f.id === 'trainerChat';
@@ -200,28 +260,39 @@
     if (!featuresGridEl) return;
     const items = filterFeatures();
 
+    // Update dynamic tier tab counts
+    const countAllEl = document.getElementById('tierCountAll');
+    const countLiveEl = document.getElementById('tierCountLive');
+    const countBetaEl = document.getElementById('tierCountBeta');
+    const countCsEl = document.getElementById('tierCountComingSoon');
+
+    if (countAllEl) countAllEl.textContent = '10';
+    if (countLiveEl) countLiveEl.textContent = '4';
+    if (countBetaEl) countBetaEl.textContent = '4';
+    if (countCsEl) countCsEl.textContent = '4';
+
     featuresGridEl.innerHTML = items.map(f => {
       const icon = featureIcons[f.id] || "⚡";
       let statusBadgeHtml = '';
       let actionBtnHtml = '';
 
-      if (f.status === 'available') {
+      if (f.status === 'available' || f.tier === 'live') {
         statusBadgeHtml = `<span class="status-badge available"><span class="pulse-dot"></span> Available</span>`;
         actionBtnHtml = `
           <a href="${f.actionRoute || '/'}" class="btn-action-primary" data-route="${f.actionRoute || '/'}">
             Open in App →
           </a>
         `;
-      } else if (f.status === 'beta') {
+      } else if (f.status === 'beta' || f.tier === 'beta') {
         statusBadgeHtml = `<span class="status-badge beta">● Beta</span>`;
         actionBtnHtml = `
           <div style="display:flex;gap:0.5rem;width:100%;">
             <button type="button" class="btn-secondary inspect-btn" data-feature="${f.id}" style="flex:1;">
               Inspect
             </button>
-            <a href="${f.actionRoute || '/'}" class="btn-action-beta" data-route="${f.actionRoute || '/'}" style="flex:1;">
-              Try Beta →
-            </a>
+            <button type="button" class="btn-action-beta apply-beta-btn" data-feature="${f.id}" style="flex:1;">
+              Apply for Beta →
+            </button>
           </div>
         `;
       } else {
@@ -261,8 +332,17 @@
     }).join('');
 
     // Attach listeners
+    featuresGridEl.querySelectorAll('.apply-beta-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const featId = btn.getAttribute('data-feature');
+        openShowcaseBetaApplyModal(featId);
+      });
+    });
+
     featuresGridEl.querySelectorAll('.open-sandbox-btn, .inspect-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const featId = btn.getAttribute('data-feature');
         openModal(featId);
       });
@@ -340,6 +420,19 @@
       });
     }
 
+    // 3-Tier Access Tabs
+    const tierTabsEl = document.getElementById('tierTabsList');
+    if (tierTabsEl) {
+      tierTabsEl.querySelectorAll('.tier-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tierTabsEl.querySelectorAll('.tier-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentTierTab = btn.getAttribute('data-tier') || 'all';
+          renderFeaturesGrid();
+        });
+      });
+    }
+
     // Modal close
     if (modalCloseBtn) {
       modalCloseBtn.addEventListener('click', closeModal);
@@ -347,6 +440,73 @@
     if (modalOverlay) {
       modalOverlay.addEventListener('click', (e) => {
         if (e.target === modalOverlay) closeModal();
+      });
+    }
+
+    // Beta Apply Modal close and submit
+    const betaCloseBtn = document.getElementById('betaApplyCloseBtn');
+    const betaCancelBtn = document.getElementById('showcaseBetaCancelBtn');
+    const betaModalOverlay = document.getElementById('showcaseBetaApplyModal');
+    const betaApplyForm = document.getElementById('showcaseBetaApplyForm');
+
+    if (betaCloseBtn) betaCloseBtn.addEventListener('click', closeShowcaseBetaApplyModal);
+    if (betaCancelBtn) betaCancelBtn.addEventListener('click', closeShowcaseBetaApplyModal);
+    if (betaModalOverlay) {
+      betaModalOverlay.addEventListener('click', (e) => {
+        if (e.target === betaModalOverlay) closeShowcaseBetaApplyModal();
+      });
+    }
+
+    if (betaApplyForm) {
+      betaApplyForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const featureId = document.getElementById('showcaseBetaFeatureId').value;
+        const userId = document.getElementById('showcaseBetaUserId').value.trim();
+        const deviceInfo = document.getElementById('showcaseBetaDevice').value.trim();
+        const reason = document.getElementById('showcaseBetaReason').value.trim();
+        const alertEl = document.getElementById('betaApplyAlert');
+        const submitBtn = document.getElementById('showcaseBetaSubmitBtn');
+
+        if (userId) localStorage.setItem('fitfuel_user_email', userId);
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting...';
+
+        try {
+          const resp = await fetch('/api/beta/apply', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ featureId, userId, deviceInfo, reason })
+          });
+          const data = await resp.json();
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Application →';
+
+          if (resp.ok && data.ok) {
+            alertEl.style.background = 'rgba(16,185,129,0.2)';
+            alertEl.style.border = '1px solid rgba(16,185,129,0.4)';
+            alertEl.style.color = '#34d399';
+            alertEl.textContent = '🎉 Application queued! Status: pending review. Admins will review your device entitlement.';
+            alertEl.style.display = 'block';
+            setTimeout(() => {
+              closeShowcaseBetaApplyModal();
+            }, 1800);
+          } else {
+            alertEl.style.background = 'rgba(239,68,68,0.2)';
+            alertEl.style.border = '1px solid rgba(239,68,68,0.4)';
+            alertEl.style.color = '#f87171';
+            alertEl.textContent = data.error || 'Failed to submit application.';
+            alertEl.style.display = 'block';
+          }
+        } catch (err) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Application →';
+          alertEl.style.background = 'rgba(239,68,68,0.2)';
+          alertEl.style.border = '1px solid rgba(239,68,68,0.4)';
+          alertEl.style.color = '#f87171';
+          alertEl.textContent = 'Network error: ' + err.message;
+          alertEl.style.display = 'block';
+        }
       });
     }
 
@@ -367,6 +527,11 @@
               first.focus();
             }
           }
+        }
+      }
+      if (betaModalOverlay && betaModalOverlay.classList.contains('open')) {
+        if (e.key === 'Escape') {
+          closeShowcaseBetaApplyModal();
         }
       }
     });
@@ -447,6 +612,45 @@
     if (previousFocusedElement && typeof previousFocusedElement.focus === 'function') {
       previousFocusedElement.focus();
     }
+  }
+
+  function openShowcaseBetaApplyModal(featureId) {
+    const f = FEATURES[featureId];
+    const modal = document.getElementById('showcaseBetaApplyModal');
+    if (!modal) {
+      openModal(featureId);
+      return;
+    }
+    const titleEl = document.getElementById('betaApplyTitle');
+    const subtitleEl = document.getElementById('betaApplySubtitle');
+    const featInput = document.getElementById('showcaseBetaFeatureId');
+    const emailInput = document.getElementById('showcaseBetaUserId');
+    const deviceInput = document.getElementById('showcaseBetaDevice');
+    const reasonInput = document.getElementById('showcaseBetaReason');
+    const alertEl = document.getElementById('betaApplyAlert');
+
+    if (titleEl) titleEl.textContent = `Apply for Beta: ${f ? f.name : featureId}`;
+    if (subtitleEl && f) subtitleEl.textContent = f.tagline || 'Join private testing cohort with direct engineer feedback';
+    if (featInput) featInput.value = featureId;
+    if (emailInput) {
+      emailInput.value = localStorage.getItem('fitfuel_user_email') || '';
+    }
+    if (deviceInput) deviceInput.value = '';
+    if (reasonInput) reasonInput.value = '';
+    if (alertEl) alertEl.style.display = 'none';
+
+    modal.classList.add('open');
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeShowcaseBetaApplyModal() {
+    const modal = document.getElementById('showcaseBetaApplyModal');
+    if (modal) {
+      modal.classList.remove('open');
+      modal.style.display = 'none';
+    }
+    document.body.style.overflow = '';
   }
 
   // Sandbox Renderers
@@ -643,6 +847,92 @@
         </div>
       `;
       initBodyScan3D();
+    } else if (featureId === 'voiceRecipeStudio') {
+      container.innerHTML = `
+        <div class="sandbox-box">
+          <div class="sandbox-header">
+            <span class="sandbox-title">🎙️ Hands-Free Voice Dictation &amp; Macro Engine</span>
+            <span class="sandbox-subtitle">Web Speech Audio Synthesis</span>
+          </div>
+          <div style="background:#18181b;padding:1rem;border-radius:12px;border:1px solid #27272a;margin-bottom:12px;">
+            <div style="font-size:0.8rem;color:#a1a1aa;margin-bottom:6px;">Spoken Culinary Input:</div>
+            <div id="recipeSpokenText" style="font-family:monospace;font-size:0.88rem;color:#38bdf8;background:#09090b;padding:10px;border-radius:8px;min-height:48px;">
+              "6 egg whites, 80 grams rolled oats, 1 scoop vanilla whey, and half cup unsweetened almond milk"
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-bottom:12px;text-align:center;">
+            <div style="background:#27272a;padding:8px;border-radius:8px;">
+              <div style="font-size:0.7rem;color:#a1a1aa;">Calories</div>
+              <strong style="color:#ffffff;font-size:1.1rem;">485 kcal</strong>
+            </div>
+            <div style="background:#27272a;padding:8px;border-radius:8px;">
+              <div style="font-size:0.7rem;color:#10b981;">Protein</div>
+              <strong style="color:#10b981;font-size:1.1rem;">62g</strong>
+            </div>
+            <div style="background:#27272a;padding:8px;border-radius:8px;">
+              <div style="font-size:0.7rem;color:#38bdf8;">Carbs</div>
+              <strong style="color:#38bdf8;font-size:1.1rem;">54g</strong>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <button type="button" class="btn-secondary" id="simulateVoiceBtn">🎙️ Simulate Voice Dictation</button>
+            <span style="font-size:0.75rem;color:#10b981;font-weight:700;">✓ Gram Extraction Active</span>
+          </div>
+        </div>
+      `;
+      const btn = document.getElementById('simulateVoiceBtn');
+      if (btn) {
+        btn.onclick = () => {
+          const textEl = document.getElementById('recipeSpokenText');
+          if (textEl) {
+            textEl.textContent = '"200g chicken breast grilled with 150g jasmine rice and 100g steamed broccoli"';
+          }
+        };
+      }
+    } else if (featureId === 'barcodeScanner') {
+      container.innerHTML = `
+        <div class="sandbox-box">
+          <div class="sandbox-header">
+            <span class="sandbox-title">📷 High-Speed Barcode Scanner &amp; Telemetry</span>
+            <span class="sandbox-subtitle">Camera HUD + 13-Digit Fallback</span>
+          </div>
+          <div style="background:#09090b;border:1px dashed #3f3f46;border-radius:12px;padding:20px;text-align:center;margin-bottom:12px;">
+            <div style="font-size:2rem;margin-bottom:6px;">📦</div>
+            <div style="font-size:0.85rem;color:#d4d4d8;font-weight:600;">Barcode Viewfinder Simulated HUD</div>
+            <div style="font-family:monospace;font-size:0.9rem;color:#34d399;margin-top:4px;">0 28400 04381 6 [UPC-A]</div>
+          </div>
+          <div style="background:#18181b;padding:10px 14px;border-radius:8px;border:1px solid #27272a;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <strong style="color:#fff;font-size:0.85rem;display:block;">Optimum Nutrition Gold Standard Whey</strong>
+              <span style="color:#a1a1aa;font-size:0.75rem;">120 kcal • 24g Protein • 3g Carbs</span>
+            </div>
+            <span style="padding:3px 8px;border-radius:6px;background:rgba(16,185,129,0.2);color:#34d399;font-weight:700;font-size:0.75rem;">Verified</span>
+          </div>
+        </div>
+      `;
+    } else if (featureId === 'trainerChat') {
+      container.innerHTML = `
+        <div class="sandbox-box">
+          <div class="sandbox-header">
+            <span class="sandbox-title">💬 Encrypted 1-on-1 Coach Messaging</span>
+            <span class="sandbox-subtitle">Signal Protocol Sandbox</span>
+          </div>
+          <div style="background:#09090b;border:1px solid #27272a;border-radius:12px;padding:12px;margin-bottom:12px;">
+            <div style="display:flex;gap:8px;margin-bottom:8px;">
+              <span style="font-size:1.4rem;">🏋️</span>
+              <div style="background:#27272a;padding:8px 12px;border-radius:10px;font-size:0.82rem;color:#fff;">
+                Coach Alex: "Great job breaking parallel on set 3. Keep your chest up on the ascent!"
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              <div style="background:#047857;padding:8px 12px;border-radius:10px;font-size:0.82rem;color:#fff;">
+                You: "Thanks! Reviewing bar path telemetry now."
+              </div>
+            </div>
+          </div>
+          <span style="font-size:0.75rem;color:#34d399;font-weight:700;">🔒 End-to-End Encryption Audited</span>
+        </div>
+      `;
     } else {
       // Default fallback
       container.innerHTML = `
@@ -661,17 +951,36 @@
 
   // Footer: Action or Waitlist Form
   function renderFooter(f, footerEl) {
-    if (f.status === 'available' || f.status === 'beta') {
+    if (f.status === 'available' || f.tier === 'live') {
       footerEl.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;width:100%;flex-wrap:wrap;gap:1rem;">
           <span style="font-size:0.78rem;color:#a1a1aa;">
-            ${f.status === 'available' ? 'Fully operational in current build.' : 'Available in public beta for all athletes.'}
+            Fully operational in current build.
           </span>
           <a href="${f.actionRoute || '/'}" class="btn-action-primary" style="width:auto;padding:0.65rem 1.75rem;">
-            Launch Feature in App →
+            Open in App →
           </a>
         </div>
       `;
+    } else if (f.status === 'beta' || f.tier === 'beta') {
+      footerEl.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;flex-wrap:wrap;gap:1rem;">
+          <span style="font-size:0.78rem;color:#fbbf24;display:flex;align-items:center;gap:6px;">
+            <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fbbf24;"></span>
+            Closed Beta • Requires Admin Approval
+          </span>
+          <button type="button" class="btn-action-primary footer-apply-beta-btn" data-feature="${f.id}" style="width:auto;padding:0.65rem 1.75rem;background:#10b981;color:#09090b;font-weight:800;border:none;cursor:pointer;border-radius:10px;">
+            Apply for Beta Access →
+          </button>
+        </div>
+      `;
+      const modalApplyBtn = footerEl.querySelector('.footer-apply-beta-btn');
+      if (modalApplyBtn) {
+        modalApplyBtn.addEventListener('click', () => {
+          closeModal();
+          openShowcaseBetaApplyModal(f.id);
+        });
+      }
     } else {
       footerEl.innerHTML = `
         <form class="waitlist-form" id="featureWaitlistForm">

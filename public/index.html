@@ -1262,8 +1262,11 @@
                 20 Slots / Cohort
               </span>
               <button type="button" class="solid-button small" id="closedBetaAdminShortcutBtn" onclick="if(typeof switchView==='function'){window.isBetaDemoAdminMode=true;switchView('admin');setTimeout(()=>$('#adminTabBetaTesters')?.click(),100);}" style="background:#2563eb;color:#fff;font-weight:800;font-size:0.75rem;padding:5px 12px;border-radius:8px;">
-                🛡️ Admin Approvals
+                🛡️ Admin Quick View
               </button>
+              <a href="/app/admin/beta-approvals" class="solid-button small" id="closedBetaAdminApprovalsLink" style="background:#a855f7;color:#fff;font-weight:800;font-size:0.75rem;padding:5px 12px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+                ⚙️ Approvals Dashboard ↗
+              </a>
             </div>
           </div>
 
@@ -6616,5 +6619,27 @@
 <script src="modules/barcode-scanner.js?v=8.1.0"></script>
 <script src="modules/mediapipe-posture.js?v=8.1.0"></script>
 <script src="modules/hero-carousel.js?v=8.1.0"></script>
+<script src="modules/persona-switcher.js?v=8.1.0"></script>
+
+<!-- Localhost Persona Switcher Toolbar -->
+<aside id="localhostPersonaToolbar" class="persona-toolbar" aria-label="Localhost Persona Switcher Toolbar" style="position:fixed;bottom:1.25rem;right:1.25rem;z-index:9999;background:rgba(9,9,11,0.95);backdrop-filter:blur(12px);border:1px solid rgba(63,63,70,0.8);border-radius:16px;padding:6px 10px;display:flex;align-items:center;gap:6px;box-shadow:0 20px 40px rgba(0,0,0,0.6);font-family:inherit;font-size:12px;color:#fff;">
+  <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(39,39,42,0.8);border-radius:10px;font-weight:700;color:#a1a1aa;">
+    <span style="width:8px;height:8px;border-radius:50%;background:#22d3ee;display:inline-block;"></span>
+    <span>Test As:</span>
+  </div>
+  <button type="button" id="personaBtnUnregistered" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:transparent;color:#a1a1aa;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+    👤 Unregistered
+  </button>
+  <button type="button" id="personaBtnPending" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:transparent;color:#fbbf24;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+    ⏳ Pending User
+  </button>
+  <button type="button" id="personaBtnApproved" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:transparent;color:#34d399;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+    ✅ Approved Beta Tester
+  </button>
+  <button type="button" id="personaBtnAdmin" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:rgba(168,85,247,0.2);color:#c084fc;border:1px solid rgba(168,85,247,0.4);font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+    🛡️ Admin
+  </button>
+  <button type="button" id="personaCloseBtn" style="background:transparent;border:none;color:#71717a;cursor:pointer;padding:4px 6px;border-radius:6px;font-size:14px;min-height:32px;" title="Dismiss">✕</button>
+</aside>
 </body>
 </html>

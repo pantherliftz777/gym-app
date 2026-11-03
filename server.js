@@ -9,12 +9,17 @@ const crypto = require('crypto');
 const { createClient } = require('@libsql/client/web');
 const FF_ALGO = require('./public/algo.js');
 const betaFeatures = require('./beta-features.js');
+const { initDatabaseSchema } = require('./server/db/schema.js');
+const betaRouter = require('./server/routers/betaRouter.js');
 
 let betaInitPromise = null;
 function ensureBetaInit() {
   if (!betaInitPromise) {
-    betaInitPromise = betaFeatures.init(db).catch(err => {
-      console.warn('[server.js] betaFeatures.init error:', err.message);
+    betaInitPromise = Promise.all([
+      betaFeatures.init(db),
+      initDatabaseSchema(db)
+    ]).catch(err => {
+      console.warn('[server.js] betaFeatures / initDatabaseSchema init error:', err.message);
     });
   }
   return betaInitPromise;
@@ -273,6 +278,7 @@ async function ensureBetaTable() {
             ['beta_seed_3', 'elena.r@fitfuel.test', 'mealPlanAi', 'pending', 'Need high-protein weekly grocery lists calibrated precisely to 165g daily target.', 'Google Pixel 8 Pro', pastIso, null]
           );
         }
+        await initDatabaseSchema(db);
       } catch (err) {
         console.warn('[server.js] ensureBetaTable error:', err.message);
       }
@@ -366,85 +372,7 @@ const routes = {
   'POST /api/beta/apply': async (req, res) => {
     try {
       await ensureBetaTable();
-      const user = await getUser(req);
-      const body = await readBody(req);
-      let { userId, featureId, device, reason } = body || {};
-
-      if (!userId && user) {
-        userId = user.email || String(user.id);
-      }
-      if (!userId || typeof userId !== 'string' || !userId.trim()) {
-        return json(res, 400, { ok: false, error: 'userId or email is required.' });
-      }
-      userId = userId.trim();
-
-      if (!featureId || typeof featureId !== 'string' || !featureId.trim()) {
-        return json(res, 400, { ok: false, error: 'featureId is required.' });
-      }
-      featureId = featureId.trim();
-
-      const validBetaFeatures = ['formCorrectionAi', 'wearableSync', 'mealPlanAi'];
-      if (!validBetaFeatures.includes(featureId)) {
-        return json(res, 400, { ok: false, error: 'Invalid beta feature ID: ' + featureId });
-      }
-
-      if (!device || typeof device !== 'string' || device.trim().length < 2) {
-        return json(res, 400, { ok: false, error: 'Valid testing device is required (e.g. iPhone 15 Pro, Apple Watch Ultra).' });
-      }
-      device = device.trim();
-
-      if (!reason || typeof reason !== 'string' || reason.trim().length < 3) {
-        return json(res, 400, { ok: false, error: 'Please describe why you would like early access.' });
-      }
-      reason = reason.trim();
-
-      const now = new Date().toISOString();
-      const appId = 'beta_' + Date.now() + '_' + crypto.randomBytes(4).toString('hex');
-
-      const existing = await db.get(
-        'SELECT id, userId, featureId, status, reason, device, appliedAt, approvedAt FROM beta_applications WHERE userId = ? AND featureId = ?',
-        [userId, featureId]
-      );
-
-      let appRecord;
-      if (existing) {
-        const newStatus = existing.status === 'approved' ? 'approved' : 'pending';
-        await db.run(
-          'UPDATE beta_applications SET status = ?, reason = ?, device = ?, appliedAt = ? WHERE id = ?',
-          [newStatus, reason, device, now, existing.id]
-        );
-        appRecord = {
-          id: existing.id,
-          userId,
-          featureId,
-          status: newStatus,
-          reason,
-          device,
-          appliedAt: now,
-          approvedAt: existing.approvedAt
-        };
-      } else {
-        await db.run(
-          'INSERT INTO beta_applications (id, userId, featureId, status, reason, device, appliedAt, approvedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          [appId, userId, featureId, 'pending', reason, device, now, null]
-        );
-        appRecord = {
-          id: appId,
-          userId,
-          featureId,
-          status: 'pending',
-          reason,
-          device,
-          appliedAt: now,
-          approvedAt: null
-        };
-      }
-
-      return json(res, 200, {
-        ok: true,
-        message: 'Beta application submitted successfully. Under review.',
-        application: appRecord
-      });
+      return await betaRouter.handleBetaApply(req, res, { db, getUser, json, readBody });
     } catch (e) {
       return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
     }
@@ -544,10 +472,7 @@ const routes = {
       if (action === 'approve') {
         newStatus = 'approved';
         approvedAt = new Date().toISOString();
-      } else if (action === 'decline') {
-        newStatus = 'rejected';
-        approvedAt = null;
-      } else if (action === 'revoke') {
+      } else if (action === 'decline' || action === 'revoke') {
         newStatus = 'rejected';
         approvedAt = null;
       }
@@ -558,6 +483,17 @@ const routes = {
       );
 
       const updated = await db.get('SELECT id, userId, featureId, status, reason, device, appliedAt, approvedAt FROM beta_applications WHERE id = ?', [targetId]);
+
+      // Sync to beta_entitlements table
+      if (updated) {
+        try {
+          const adminId = user ? (user.id || 'usr_admin_master') : 'usr_admin_master';
+          await db.run(
+            'UPDATE beta_entitlements SET status = ?, approvedAt = ?, approvedBy = ? WHERE id = ? OR ((userId = ? OR userId = ?) AND featureId = ?)',
+            [newStatus, approvedAt, newStatus === 'approved' ? adminId : null, targetId, updated.userId, updated.userId, updated.featureId]
+          );
+        } catch (entErr) {}
+      }
 
       const totalRow = await db.get('SELECT COUNT(*) as count FROM beta_applications');
       const approvedRow = await db.get("SELECT COUNT(*) as count FROM beta_applications WHERE status = 'approved'");
@@ -583,8 +519,165 @@ const routes = {
   },
 
   'GET /api/features': async (req, res) => {
-    const { GYM_FEATURES } = require('./shared/featureStatus.js');
-    return json(res, 200, { ok: true, features: GYM_FEATURES });
+    try {
+      await ensureBetaTable();
+      return await betaRouter.handleGetFeatures(req, res, { db, getUser, json, readBody });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
+    }
+  },
+
+  'GET /api/admin/beta/list': async (req, res) => {
+    try {
+      await ensureBetaTable();
+      return await betaRouter.handleAdminBetaList(req, res, { db, getUser, json, readBody });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
+    }
+  },
+
+  'POST /api/admin/beta/approve': async (req, res) => {
+    try {
+      await ensureBetaTable();
+      return await betaRouter.handleAdminBetaApprove(req, res, { db, getUser, json, readBody });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
+    }
+  },
+
+  'POST /api/admin/beta/reject': async (req, res) => {
+    try {
+      await ensureBetaTable();
+      return await betaRouter.handleAdminBetaReject(req, res, { db, getUser, json, readBody });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
+    }
+  },
+
+  'GET /api/features/access': async (req, res) => {
+    try {
+      await ensureBetaTable();
+      const urlObj = new URL(req.url, 'http://localhost');
+      const featureId = urlObj.searchParams.get('featureId') || '';
+      const user = await betaRouter.extractAuthUser(req, getUser);
+      const result = await betaRouter.checkFeatureAccess(featureId, user, db);
+      if (!result.allowed) {
+        const code = result.status === 'unauthenticated' ? 401 : 403;
+        return json(res, code, { ok: false, ...result });
+      }
+      return json(res, 200, { ok: true, ...result });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
+    }
+  },
+
+  'POST /api/features/verify-access': async (req, res) => {
+    try {
+      await ensureBetaTable();
+      const body = await readBody(req);
+      const featureId = body.featureId || '';
+      const user = await betaRouter.extractAuthUser(req, getUser);
+      const result = await betaRouter.checkFeatureAccess(featureId, user, db);
+      if (!result.allowed) {
+        const code = result.status === 'unauthenticated' ? 401 : 403;
+        return json(res, code, { ok: false, ...result });
+      }
+      return json(res, 200, { ok: true, ...result });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
+    }
+  },
+
+  // Protected Server-Side Gated Beta Endpoints
+  'GET /api/beta/form-checker': async (req, res) => {
+    try {
+      await ensureBetaTable();
+      const user = await betaRouter.extractAuthUser(req, getUser);
+      const check = await betaRouter.checkFeatureAccess('formCorrectionAi', user, db);
+      if (!check.allowed) {
+        const code = check.status === 'unauthenticated' ? 401 : 403;
+        return json(res, code, { ok: false, error: 'Access denied: Gated beta feature requires approved entitlement.', ...check });
+      }
+      return json(res, 200, { ok: true, message: 'Access granted to AI Form Checker telemetry.', featureId: 'formCorrectionAi' });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: e.message });
+    }
+  },
+
+  'POST /api/beta/form-checker': async (req, res) => {
+    try {
+      await ensureBetaTable();
+      const user = await betaRouter.extractAuthUser(req, getUser);
+      const check = await betaRouter.checkFeatureAccess('formCorrectionAi', user, db);
+      if (!check.allowed) {
+        const code = check.status === 'unauthenticated' ? 401 : 403;
+        return json(res, code, { ok: false, error: 'Access denied: Gated beta feature requires approved entitlement.', ...check });
+      }
+      const body = await readBody(req);
+      return json(res, 200, { ok: true, session: 'cv_' + Date.now(), received: body });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: e.message });
+    }
+  },
+
+  'GET /api/beta/trainer-chat': async (req, res) => {
+    try {
+      await ensureBetaTable();
+      const user = await betaRouter.extractAuthUser(req, getUser);
+      const check = await betaRouter.checkFeatureAccess('trainerChat', user, db);
+      if (!check.allowed) {
+        const code = check.status === 'unauthenticated' ? 401 : 403;
+        return json(res, code, { ok: false, error: 'Access denied: Gated beta feature requires approved entitlement.', ...check });
+      }
+      return json(res, 200, { ok: true, messages: [], featureId: 'trainerChat' });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: e.message });
+    }
+  },
+
+  'GET /api/beta/recipe-studio': async (req, res) => {
+    try {
+      await ensureBetaTable();
+      const user = await betaRouter.extractAuthUser(req, getUser);
+      const check = await betaRouter.checkFeatureAccess('voiceRecipeStudio', user, db);
+      if (!check.allowed) {
+        const code = check.status === 'unauthenticated' ? 401 : 403;
+        return json(res, code, { ok: false, error: 'Access denied: Gated beta feature requires approved entitlement.', ...check });
+      }
+      return json(res, 200, { ok: true, message: 'Access granted to Voice Recipe Studio.', featureId: 'voiceRecipeStudio' });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: e.message });
+    }
+  },
+
+  'GET /api/beta/barcode-scanner': async (req, res) => {
+    try {
+      await ensureBetaTable();
+      const user = await betaRouter.extractAuthUser(req, getUser);
+      const check = await betaRouter.checkFeatureAccess('barcodeScanner', user, db);
+      if (!check.allowed) {
+        const code = check.status === 'unauthenticated' ? 401 : 403;
+        return json(res, code, { ok: false, error: 'Access denied: Gated beta feature requires approved entitlement.', ...check });
+      }
+      return json(res, 200, { ok: true, message: 'Access granted to Barcode Scanner.', featureId: 'barcodeScanner' });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: e.message });
+    }
+  },
+
+  'GET /api/beta/wearable-sync': async (req, res) => {
+    try {
+      await ensureBetaTable();
+      const user = await betaRouter.extractAuthUser(req, getUser);
+      const check = await betaRouter.checkFeatureAccess('wearableSync', user, db);
+      if (!check.allowed) {
+        const code = check.status === 'unauthenticated' ? 401 : 403;
+        return json(res, code, { ok: false, error: 'Access denied: Gated sandbox requires approved entitlement.', ...check });
+      }
+      return json(res, 200, { ok: true, telemetry: { bpm: 142, hrZone: 4 }, featureId: 'wearableSync' });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: e.message });
+    }
   },
   'POST /api/features/waitlist': async (req, res) => {
     try {
@@ -2565,6 +2658,9 @@ function serveStatic(req, res) {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p === '/') p = '/index.html';
   if (p === '/features' || p === '/features/') p = '/features.html';
+  if (p === '/app/admin/beta-approvals' || p === '/app/admin/beta-approvals/' || p === '/admin/beta-approvals' || p === '/admin/beta-approvals/') {
+    p = '/admin-beta-approvals.html';
+  }
   if (p.startsWith('/app/')) p = '/index.html';
   let file = path.normalize(path.join(ROOT, 'public', p));
   if (!fs.existsSync(file)) file = path.normalize(path.join(ROOT, p));

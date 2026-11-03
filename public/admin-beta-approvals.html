@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FitFuel — Beta Entitlements &amp; Admin Approval Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    :root {
+      --bg-dark: #09090b;
+      --card-bg: #121215;
+      --card-border: rgba(63, 63, 70, 0.4);
+      --text-main: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --brand-green: #10b981;
+      --brand-green-hover: #059669;
+      --brand-amber: #f59e0b;
+      --brand-red: #ef4444;
+      --brand-purple: #a855f7;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+    }
+
+    .dashboard-container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 5rem;
+    }
+
+    header.dash-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.5rem;
+      border-bottom: 1px solid rgba(63, 63, 70, 0.3);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .badge-pill.ops {
+      background: rgba(168, 85, 247, 0.15);
+      color: #c084fc;
+      border: 1px solid rgba(168, 85, 247, 0.35);
+    }
+
+    h1.dash-title {
+      font-size: 1.85rem;
+      font-weight: 900;
+      margin: 0.35rem 0 0.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      letter-spacing: -0.02em;
+    }
+
+    p.dash-subtitle {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      margin: 0;
+    }
+
+    .dash-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .btn-dash {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1.15rem;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s ease;
+      text-decoration: none;
+      min-height: 40px;
+      box-sizing: border-box;
+    }
+    .btn-dash.secondary {
+      background: #18181b;
+      color: var(--text-main);
+      border: 1px solid #3f3f46;
+    }
+    .btn-dash.secondary:hover {
+      background: #27272a;
+    }
+    .btn-dash.primary {
+      background: var(--brand-green);
+      color: #09090b;
+    }
+    .btn-dash.primary:hover {
+      background: var(--brand-green-hover);
+    }
+
+    /* Section 5 Mandate: Metrics Bar */
+    .metrics-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .metric-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 1.25rem 1.5rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      position: relative;
+    }
+    .metric-card .label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+    }
+    .metric-card .value {
+      font-size: 2.25rem;
+      font-weight: 900;
+      color: #ffffff;
+      font-family: monospace;
+      line-height: 1.1;
+    }
+    .metric-card .caption {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.35rem;
+    }
+
+    .metric-card.pending {
+      border-color: rgba(245, 158, 11, 0.35);
+      background: rgba(245, 158, 11, 0.03);
+    }
+    .metric-card.pending .value { color: #fbbf24; }
+
+    .metric-card.approved {
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.03);
+    }
+    .metric-card.approved .value { color: #34d399; }
+
+    .metric-card.features {
+      border-color: rgba(168, 85, 247, 0.35);
+      background: rgba(168, 85, 247, 0.03);
+    }
+    .metric-card.features .value { color: #c084fc; }
+
+    /* Filter & Search Bar */
+    .table-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      background: rgba(18, 18, 21, 0.8);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .filter-tabs {
+      display: flex;
+      gap: 0.4rem;
+      overflow-x: auto;
+    }
+
+    .filter-btn {
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      min-height: 36px;
+    }
+    .filter-btn:hover {
+      background: rgba(63, 63, 70, 0.4);
+      color: #fff;
+    }
+    .filter-btn.active {
+      background: var(--brand-purple);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(168, 85, 247, 0.35);
+    }
+
+    .search-wrap {
+      position: relative;
+      min-width: 260px;
+    }
+    .search-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.5rem 0.85rem 0.5rem 2.2rem;
+      border-radius: 8px;
+      background: #09090b;
+      border: 1px solid #3f3f46;
+      color: #fff;
+      font-size: 0.82rem;
+      outline: none;
+      min-height: 36px;
+    }
+    .search-input:focus {
+      border-color: var(--brand-purple);
+    }
+    .search-icon {
+      position: absolute;
+      left: 0.75rem;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Section 5 Mandate: Interactive Approval Table */
+    .table-container {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      overflow-x: auto;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+
+    table.approvals-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.85rem;
+    }
+
+    table.approvals-table th {
+      background: rgba(24, 24, 27, 0.95);
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.9rem 1rem;
+      border-bottom: 1px solid var(--card-border);
+      white-space: nowrap;
+    }
+
+    table.approvals-table td {
+      padding: 1rem;
+      border-bottom: 1px solid rgba(63, 63, 70, 0.2);
+      vertical-align: middle;
+    }
+
+    table.approvals-table tr:hover td {
+      background: rgba(39, 39, 42, 0.4);
+    }
+
+    /* Badges */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .status-badge.approved {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .status-badge.pending {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    .status-badge.rejected, .status-badge.revoked {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    /* Actions */
+    .action-group {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      white-space: nowrap;
+    }
+
+    .btn-approve {
+      background: var(--brand-green);
+      color: #09090b;
+      font-weight: 800;
+      border: none;
+      padding: 0.45rem 0.95rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      transition: all 0.15s ease;
+      min-height: 34px;
+    }
+    .btn-approve:hover {
+      background: var(--brand-green-hover);
+    }
+
+    .btn-reject {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      font-weight: 700;
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      transition: all 0.15s ease;
+      min-height: 34px;
+    }
+    .btn-reject:hover {
+      background: rgba(239, 68, 68, 0.25);
+      color: #ffffff;
+    }
+
+    /* Toast */
+    #dashToast {
+      position: fixed;
+      top: 1.5rem;
+      right: 1.5rem;
+      background: #18181b;
+      border: 1px solid #3f3f46;
+      border-radius: 12px;
+      padding: 0.75rem 1.25rem;
+      font-size: 0.85rem;
+      color: #ffffff;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+      display: none;
+      z-index: 10000;
+    }
+  </style>
+</head>
+<body>
+  <div id="dashToast" role="status" aria-live="polite"></div>
+
+  <div class="dashboard-container">
+    <header class="dash-header">
+      <div>
+        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.25rem;">
+          <span class="badge-pill ops">Operations Control Desk</span>
+          <span style="color:var(--text-muted);font-size:0.75rem;">• FitFuel v8.2</span>
+        </div>
+        <h1 class="dash-title">
+          <span>🛡️</span> Admin Beta Approvals &amp; Entitlements Dashboard
+        </h1>
+        <p class="dash-subtitle">
+          Review candidate device specifications, manage quota allocations, and grant or revoke live beta access.
+        </p>
+      </div>
+
+      <div class="dash-header-actions">
+        <button type="button" id="refreshBtn" class="btn-dash secondary" title="Reload queue data">
+          <span>🔄</span> Refresh Queue
+        </button>
+        <a href="/" class="btn-dash primary">
+          <span>←</span> Back to Gym App
+        </a>
+      </div>
+    </header>
+
+    <!-- Metrics Bar (Mandated in Section 5) -->
+    <section class="metrics-bar" aria-label="Beta Entitlements Overview">
+      <div class="metric-card">
+        <div class="label">
+          <span>Total Applicants</span>
+          <span>👥</span>
+        </div>
+        <div class="value" id="totalApplicantsMetric">0</div>
+        <div class="caption">Across all beta cohorts</div>
+      </div>
+
+      <div class="metric-card pending">
+        <div class="label">
+          <span>Pending Requests</span>
+          <span>⏳</span>
+        </div>
+        <div class="value" id="pendingRequestsMetric">0</div>
+        <div class="caption">Awaiting staff review</div>
+      </div>
+
+      <div class="metric-card approved">
+        <div class="label">
+          <span>Active Approved Testers</span>
+          <span>✅</span>
+        </div>
+        <div class="value" id="activeApprovedMetric">0</div>
+        <div class="caption">Provisioned with live access</div>
+      </div>
+
+      <div class="metric-card features">
+        <div class="label">
+          <span>Total Beta Features</span>
+          <span>⚡</span>
+        </div>
+        <div class="value" id="totalBetaFeaturesMetric">7</div>
+        <div class="caption">Gated modules &amp; sandboxes</div>
+      </div>
+    </section>
+
+    <!-- Table Filters and Search -->
+    <div class="table-controls">
+      <div class="filter-tabs" role="tablist" aria-label="Filter applications by status">
+        <button type="button" class="filter-btn active" data-status="all">All Applicants</button>
+        <button type="button" class="filter-btn" data-status="pending">Pending Review</button>
+        <button type="button" class="filter-btn" data-status="approved">Approved VIP</button>
+        <button type="button" class="filter-btn" data-status="rejected">Rejected / Revoked</button>
+      </div>
+
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" class="search-input" placeholder="Search applicant, email, device..." aria-label="Search applications" />
+      </div>
+    </div>
+
+    <!-- Interactive Approval Table (Mandated in Section 5) -->
+    <section class="table-container" aria-label="Applicant entitlements queue">
+      <table class="approvals-table" id="adminBetaApprovalsTable">
+        <thead>
+          <tr>
+            <th scope="col">Applicant Name</th>
+            <th scope="col">Email</th>
+            <th scope="col">Requested Feature</th>
+            <th scope="col">Device Details</th>
+            <th scope="col">Application Date</th>
+            <th scope="col">Status</th>
+            <th scope="col" style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="approvalsTableBody">
+          <tr>
+            <td colspan="7" style="text-align:center;padding:2.5rem;color:var(--text-muted);">
+              Loading beta applications queue...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- Localhost Persona Switcher Toolbar (Section 5 Mandate) -->
+  <aside id="localhostPersonaToolbar" class="persona-toolbar" aria-label="Localhost Persona Switcher Toolbar" style="position:fixed;bottom:1.25rem;right:1.25rem;z-index:9999;background:rgba(9,9,11,0.95);backdrop-filter:blur(12px);border:1px solid rgba(63,63,70,0.8);border-radius:16px;padding:6px 10px;display:flex;align-items:center;gap:6px;box-shadow:0 20px 40px rgba(0,0,0,0.6);font-family:inherit;font-size:12px;color:#fff;">
+    <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(39,39,42,0.8);border-radius:10px;font-weight:700;color:#a1a1aa;">
+      <span style="width:8px;height:8px;border-radius:50%;background:#22d3ee;display:inline-block;"></span>
+      <span>Test As:</span>
+    </div>
+    <button type="button" id="personaBtnUnregistered" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:transparent;color:#a1a1aa;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+      👤 Unregistered
+    </button>
+    <button type="button" id="personaBtnPending" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:transparent;color:#fbbf24;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+      ⏳ Pending User
+    </button>
+    <button type="button" id="personaBtnApproved" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:transparent;color:#34d399;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+      ✅ Approved Beta Tester
+    </button>
+    <button type="button" id="personaBtnAdmin" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:rgba(168,85,247,0.2);color:#c084fc;border:1px solid rgba(168,85,247,0.4);font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+      🛡️ Admin
+    </button>
+    <button type="button" id="personaCloseBtn" style="background:transparent;border:none;color:#71717a;cursor:pointer;padding:4px 6px;border-radius:6px;font-size:14px;min-height:32px;" title="Dismiss">✕</button>
+  </aside>
+
+  <script src="/modules/persona-switcher.js"></script>
+  <script>
+    (function() {
+      let currentFilter = 'all';
+      let applicationsList = [];
+
+      function showToast(msg) {
+        const t = document.getElementById('dashToast');
+        if (!t) return;
+        t.textContent = msg;
+        t.style.display = 'block';
+        setTimeout(() => { t.style.display = 'none'; }, 3500);
+      }
+
+      async function loadDashboard() {
+        const tbody = document.getElementById('approvalsTableBody');
+        try {
+          const token = localStorage.getItem('ff_token');
+          const headers = { 'x-demo-admin': '1', 'x-admin-role': 'admin' };
+          if (token) headers['Authorization'] = `Bearer ${token}`;
+
+          const res = await fetch('/api/admin/beta/list?demo=1', { headers });
+          if (!res.ok) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#f87171;padding:2rem;">Failed to fetch applicant data. Admin authentication required.</td></tr>';
+            return;
+          }
+
+          const data = await res.json();
+          const stats = data.stats || {};
+
+          // Update Metrics Bar
+          document.getElementById('totalApplicantsMetric').textContent = stats.totalApplicants ?? 0;
+          document.getElementById('pendingRequestsMetric').textContent = stats.pendingRequests ?? 0;
+          document.getElementById('activeApprovedMetric').textContent = stats.activeApprovedTesters ?? 0;
+          document.getElementById('totalBetaFeaturesMetric').textContent = stats.totalBetaFeatures ?? 7;
+
+          applicationsList = data.applications || data.entitlements || [];
+          renderTable();
+        } catch (err) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#f87171;padding:2rem;">Network error: ${err.message}</td></tr>`;
+        }
+      }
+
+      function renderTable() {
+        const tbody = document.getElementById('approvalsTableBody');
+        const q = (document.getElementById('searchInput').value || '').toLowerCase();
+
+        const filtered = applicationsList.filter(app => {
+          if (currentFilter !== 'all') {
+            if (currentFilter === 'rejected' && !(app.status === 'rejected' || app.status === 'revoked')) return false;
+            if (currentFilter !== 'rejected' && app.status !== currentFilter) return false;
+          }
+          if (q) {
+            const name = (app.applicantName || '').toLowerCase();
+            const email = (app.email || app.userId || '').toLowerCase();
+            const feat = (app.featureName || app.featureId || '').toLowerCase();
+            const dev = (app.deviceInfo || '').toLowerCase();
+            return name.includes(q) || email.includes(q) || feat.includes(q) || dev.includes(q);
+          }
+          return true;
+        });
+
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2.5rem;color:var(--text-muted);">No applications found matching criteria.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(app => {
+          let statusBadge = '';
+          if (app.status === 'approved') {
+            statusBadge = '<span class="status-badge approved">● Approved VIP</span>';
+          } else if (app.status === 'rejected' || app.status === 'revoked') {
+            statusBadge = `<span class="status-badge ${app.status}">✕ ${app.status === 'revoked' ? 'Revoked' : 'Rejected'}</span>`;
+          } else {
+            statusBadge = '<span class="status-badge pending">⏳ Pending Review</span>';
+          }
+
+          const dateStr = app.appliedAt ? new Date(app.appliedAt).toLocaleDateString('en-US', {
+            month: 'short', day: 'numeric', year: 'numeric'
+          }) : 'Recently';
+
+          return `
+            <tr data-id="${app.id}">
+              <td style="font-weight:700;color:#fff;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span style="display:inline-block;width:28px;height:28px;border-radius:50%;background:#27272a;text-align:center;line-height:28px;font-size:11px;font-weight:800;color:#c084fc;">
+                    ${(app.applicantName || app.userId || 'A').slice(0, 2).toUpperCase()}
+                  </span>
+                  <span>${app.applicantName || app.userId}</span>
+                </div>
+              </td>
+              <td style="font-family:monospace;font-size:0.8rem;color:#d4d4d8;">
+                ${app.email || app.userId}
+              </td>
+              <td>
+                <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;background:#18181b;border:1px solid #27272a;font-size:0.78rem;font-weight:600;">
+                  ⚡ ${app.featureName || app.featureId}
+                </span>
+              </td>
+              <td style="color:#d4d4d8;font-size:0.8rem;">
+                <div>📱 ${app.deviceInfo || 'Standard Mobile'}</div>
+                ${app.reason ? `<div style="font-size:0.74rem;color:#71717a;font-style:italic;margin-top:2px;">"${app.reason}"</div>` : ''}
+              </td>
+              <td style="color:#a1a1aa;font-size:0.8rem;white-space:nowrap;">
+                ${dateStr}
+              </td>
+              <td>
+                ${statusBadge}
+              </td>
+              <td style="text-align:right;">
+                <div class="action-group">
+                  ${app.status !== 'approved' ? `
+                    <button type="button" class="btn-approve" onclick="approveEntitlement('${app.id}', '${app.applicantName || app.userId}')">
+                      ✓ Approve
+                    </button>
+                  ` : ''}
+                  <button type="button" class="btn-reject" onclick="rejectEntitlement('${app.id}', '${app.status}', '${app.applicantName || app.userId}')">
+                    ✕ ${app.status === 'approved' ? 'Revoke' : 'Reject'}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      window.approveEntitlement = async function(id, name) {
+        try {
+          const res = await fetch('/api/admin/beta/approve?demo=1', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-demo-admin': '1', 'x-admin-role': 'admin' },
+            body: JSON.stringify({ id })
+          });
+          const data = await res.json();
+          if (data.ok) {
+            showToast(`Approved access for ${name}`);
+            await loadDashboard();
+          } else {
+            showToast(data.error || 'Failed to approve');
+          }
+        } catch (e) {
+          showToast('Network error: ' + e.message);
+        }
+      };
+
+      window.rejectEntitlement = async function(id, currentStatus, name) {
+        const nextStatus = currentStatus === 'approved' ? 'revoked' : 'rejected';
+        try {
+          const res = await fetch('/api/admin/beta/reject?demo=1', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-demo-admin': '1', 'x-admin-role': 'admin' },
+            body: JSON.stringify({ id, status: nextStatus })
+          });
+          const data = await res.json();
+          if (data.ok) {
+            showToast(`Access ${nextStatus} for ${name}`);
+            await loadDashboard();
+          } else {
+            showToast(data.error || 'Failed to update status');
+          }
+        } catch (e) {
+          showToast('Network error: ' + e.message);
+        }
+      };
+
+      // Filter tabs click
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentFilter = btn.dataset.status;
+          renderTable();
+        });
+      });
+
+      // Search input
+      document.getElementById('searchInput').addEventListener('input', () => {
+        renderTable();
+      });
+
+      // Refresh button
+      document.getElementById('refreshBtn').addEventListener('click', loadDashboard);
+
+      // Listen for persona changes
+      window.addEventListener('fitfuel:persona-changed', loadDashboard);
+
+      // Initial load
+      loadDashboard();
+    })();
+  </script>
+</body>
+</html>

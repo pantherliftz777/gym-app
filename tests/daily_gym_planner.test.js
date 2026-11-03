@@ -193,7 +193,8 @@ async function testDailyGymPlanner() {
     // Verify localStorage has plan with ISO date
     const storedPlan = await page.evaluate(() => JSON.parse(localStorage.getItem('ff_daily_gym_plan')));
     assert(storedPlan, 'Plan stored in localStorage');
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     assert.strictEqual(storedPlan.date, todayIso, `Plan ISO date stamp is ${todayIso}`);
     assert.strictEqual(storedPlan.workouts.length, 4, 'Plan contains exactly 4 generated workouts');
     console.log('  [PASS] 1-Day Plan created with ISO date stamp and exact workout count.');

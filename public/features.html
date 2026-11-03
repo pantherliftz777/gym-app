@@ -70,10 +70,33 @@
     </div>
   </section>
 
-  <!-- Feature Filter Tabs -->
-  <section class="container" aria-label="Feature categories">
+  <!-- Feature Filter Tabs: 3 Tiers & Categories -->
+  <section class="container" aria-label="Feature tiers and categories">
+    <!-- 3-Tier Access Filter Tabs -->
+    <div class="tabs-nav-wrap" style="margin-bottom: 0.75rem;">
+      <div class="tabs-list" id="tierTabsList" role="tablist" aria-label="Access Tiers">
+        <button type="button" class="tab-btn tier-btn active" role="tab" aria-selected="true" data-tier="all">
+          <span>All Tiers</span>
+          <span class="tab-count" id="tierCountAll">10</span>
+        </button>
+        <button type="button" class="tab-btn tier-btn" role="tab" aria-selected="false" data-tier="live">
+          <span>Live (Ready)</span>
+          <span class="tab-count" id="tierCountLive">4</span>
+        </button>
+        <button type="button" class="tab-btn tier-btn" role="tab" aria-selected="false" data-tier="beta">
+          <span>Beta</span>
+          <span class="tab-count" id="tierCountBeta">4</span>
+        </button>
+        <button type="button" class="tab-btn tier-btn" role="tab" aria-selected="false" data-tier="coming-soon">
+          <span>Coming Soon</span>
+          <span class="tab-count" id="tierCountComingSoon">4</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Category Sub-Filters -->
     <div class="tabs-nav-wrap">
-      <div class="tabs-list" id="tabsList" role="tablist">
+      <div class="tabs-list" id="tabsList" role="tablist" aria-label="Feature categories">
         <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="all">
           <span>All Capabilities</span>
           <span class="tab-count">10</span>
@@ -204,6 +227,42 @@
       <!-- Modal Footer (Launch CTA or Early-Access Waitlist) -->
       <div class="modal-footer" id="modalFooterContainer">
         <!-- Injected dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Beta Application Workflow Modal -->
+  <div class="modal-overlay" id="showcaseBetaApplyModal" role="dialog" aria-modal="true" aria-labelledby="betaApplyTitle">
+    <div class="modal-dialog" style="max-width: 480px;">
+      <div class="modal-header">
+        <div>
+          <span style="font-size:0.75rem;font-weight:800;color:#fbbf24;text-transform:uppercase;letter-spacing:0.05em;display:block;margin-bottom:2px;">Closed Beta Entitlement</span>
+          <h2 class="modal-title" id="betaApplyTitle">Apply for Beta Access</h2>
+          <p class="modal-tagline" id="betaApplySubtitle">Join private testing cohort with direct engineer feedback</p>
+        </div>
+        <button type="button" class="modal-close-btn" id="betaApplyCloseBtn" aria-label="Close dialog">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="betaApplyAlert" style="display:none;padding:10px 14px;border-radius:10px;font-size:0.85rem;margin-bottom:14px;"></div>
+        <form id="showcaseBetaApplyForm" style="display:flex;flex-direction:column;gap:14px;">
+          <input type="hidden" id="showcaseBetaFeatureId" />
+          <div>
+            <label style="display:block;font-size:0.8rem;font-weight:700;color:#d4d4d8;margin-bottom:6px;">Your Registered Email or Athlete ID</label>
+            <input type="email" id="showcaseBetaUserId" required placeholder="athlete@fitfuel.test" style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:10px;background:#18181b;border:1px solid #3f3f46;color:#fff;font-size:0.9rem;" />
+          </div>
+          <div>
+            <label style="display:block;font-size:0.8rem;font-weight:700;color:#d4d4d8;margin-bottom:6px;">Testing Device Model (e.g. iPhone 15 Pro, Pixel 8)</label>
+            <input type="text" id="showcaseBetaDevice" required placeholder="e.g. iPhone 15 Pro (iOS 17), Android 14" style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:10px;background:#18181b;border:1px solid #3f3f46;color:#fff;font-size:0.9rem;" />
+          </div>
+          <div>
+            <label style="display:block;font-size:0.8rem;font-weight:700;color:#d4d4d8;margin-bottom:6px;">Testing Goals / Experience</label>
+            <textarea id="showcaseBetaReason" rows="3" required placeholder="Briefly describe how you will evaluate this beta feature during training..." style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:10px;background:#18181b;border:1px solid #3f3f46;color:#fff;font-size:0.9rem;resize:vertical;"></textarea>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;">
+            <button type="button" id="showcaseBetaCancelBtn" class="btn-secondary" style="padding:10px 18px;">Cancel</button>
+            <button type="submit" id="showcaseBetaSubmitBtn" class="btn-action-primary" style="background:#10b981;color:#09090b;font-weight:800;padding:10px 22px;">Submit Application →</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>

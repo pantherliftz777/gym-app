@@ -5696,7 +5696,7 @@ async function loadAndRenderAdminBetaTesters() {
             Revoke Access
           </button>
         `;
-      } else if (app.status === 'rejected') {
+      } else if (app.status === 'rejected' || app.status === 'revoked') {
         statusBadge = `<span style="padding:3px 10px;border-radius:99px;background:rgba(239,68,68,0.15);color:#f87171;font-weight:800;font-size:0.75rem;border:1px solid rgba(239,68,68,0.3);">❌ Declined</span>`;
         actionButtons = `
           <button type="button" class="solid-button small beta-action-btn" data-id="${app.id}" data-action="approve" data-beta-action="approve" style="background:#10b981;color:#09090b;font-weight:800;font-size:0.78rem;padding:5px 14px;">

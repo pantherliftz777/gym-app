@@ -202,6 +202,28 @@ const GYM_FEATURES = {
     actionRoute: "/app/messages",
     icon: "message-square"
   },
+  voiceRecipeStudio: {
+    id: "voiceRecipeStudio",
+    name: "Voice-Dictated Recipe Studio",
+    tagline: "Freeform voice-dictated recipe builder with instant macro calculations & PDF export",
+    category: "nutrition",
+    description: "Hands-free voice recognition parses spoken culinary instructions, extracts gram quantities, and exports branded nutrition PDFs.",
+    status: "beta",
+    badgeVariant: "beta",
+    actionRoute: "/app/recipe-studio",
+    icon: "mic"
+  },
+  barcodeScanner: {
+    id: "barcodeScanner",
+    name: "Product Barcode Scanner & Vault",
+    tagline: "Camera scanner with manual barcode digit entry & OpenFoodFacts telemetry",
+    category: "nutrition",
+    description: "High-speed camera barcode recognizer paired with a manual 13-digit numeric fallback keypad and instant nutrition inspection.",
+    status: "beta",
+    badgeVariant: "beta",
+    actionRoute: "/app/barcode-scanner",
+    icon: "barcode"
+  },
   wearableSync: {
     id: "wearableSync",
     name: "Apple Watch & Whoop Sync",
