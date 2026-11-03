@@ -7,7 +7,8 @@ const testFiles = [
   'tests/feature_engine.test.js',
   'tests/verify_merged_gym_features.js',
   'tests/feature_engine_browser.test.js',
-  'tests/beta_access_e2e.test.js'
+  'tests/beta_access_e2e.test.js',
+  'tests/daily_gym_planner.test.js'
 ];
 
 function runTestFile(file) {

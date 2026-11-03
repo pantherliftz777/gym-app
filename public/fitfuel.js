@@ -1483,7 +1483,7 @@ document.addEventListener('click', e => {
 /* ---------- Navigation & Views Switching ---------- */
 const SECTION_VIEW_MAP = {
   'overview': ['today'],
-  'training': ['exercise-library', 'challenge', 'starting-load', 'workouts'],
+  'training': ['exercise-library', 'challenge', 'gym-planner', 'starting-load', 'workouts'],
   'nutrition': ['food-log', 'my-foods', 'meal-prep'],
   'ai-coach': ['ai-coach'],
   'progress': ['tracking', 'activity', 'wearables'],
@@ -1804,6 +1804,7 @@ function switchView(viewName) {
   if (viewName === 'features') renderFeaturesView();
   if (viewName === 'wearables') renderWearablesView();
   if (viewName === 'meal-prep') renderMealPrepView();
+  if (viewName === 'gym-planner' && typeof renderGymPlannerView === 'function') renderGymPlannerView();
 }
 window.switchView = switchView;
 window.renderWorkouts = renderWorkouts;
