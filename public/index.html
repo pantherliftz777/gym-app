@@ -1261,6 +1261,9 @@
               <span id="closedBetaGlobalStatusBadge" style="padding:4px 10px;border-radius:99px;background:rgba(56,189,248,0.15);color:#38bdf8;font-size:0.75rem;font-weight:800;border:1px solid rgba(56,189,248,0.3);">
                 20 Slots / Cohort
               </span>
+              <button type="button" class="solid-button small floating-beta-feedback-btn" id="closedBetaShareFeedbackBtn" data-feature-id="general" onclick="if(typeof openBetaFeedbackModal==='function')openBetaFeedbackModal('general');" style="background:#f59e0b;color:#09090b;font-weight:800;font-size:0.75rem;padding:5px 12px;border-radius:8px;display:inline-flex;align-items:center;gap:4px;">
+                💬 Share Beta Feedback
+              </button>
               <button type="button" class="solid-button small" id="closedBetaAdminShortcutBtn" onclick="if(typeof switchView==='function'){window.isBetaDemoAdminMode=true;switchView('admin');setTimeout(()=>$('#adminTabBetaTesters')?.click(),100);}" style="background:#2563eb;color:#fff;font-weight:800;font-size:0.75rem;padding:5px 12px;border-radius:8px;">
                 🛡️ Admin Quick View
               </button>
@@ -3157,6 +3160,9 @@
           <button type="button" class="outline-button small" id="adminTabBetaTesters" style="border-radius:999px;padding:7px 18px;font-weight:700;border-color:#10b981;color:#10b981;">
             🛡️ Beta Testers &amp; Approvals
           </button>
+          <button type="button" class="outline-button small" id="adminTabBetaFeedback" style="border-radius:999px;padding:7px 18px;font-weight:700;border-color:#f59e0b;color:#f59e0b;">
+            💬 Tester Feedback &amp; Reviews (Pros/Cons)
+          </button>
         </div>
 
         <!-- SECTION 1: COMPLAINTS & ISSUE RESOLUTION -->
@@ -3314,6 +3320,24 @@
           <!-- Applicants Grid / Table -->
           <div id="adminBetaApplicantsCardsGrid" style="display:flex;flex-direction:column;gap:12px;">
             <!-- Rendered dynamically by loadAndRenderAdminBetaTesters() -->
+          </div>
+        </div>
+
+        <!-- SECTION 5: TESTER FEEDBACK & REVIEWS (PROS/CONS) -->
+        <div id="adminBetaFeedbackViewPane" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span class="section-kicker" style="color:#f59e0b;font-size:0.75rem;margin:0;">STRUCTURED TELEMETRY &amp; REVIEWS</span>
+              <h3 style="margin:0;font-size:1.15rem;font-weight:800;color:var(--glass-text-primary);">Tester Feedback &amp; Reviews (Pros/Cons)</h3>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="solid-button small" id="adminBetaFeedbackRefreshBtn" style="background:#f59e0b;color:#09090b;font-weight:800;padding:6px 14px;border-radius:8px;">
+                ↻ Refresh Feedback
+              </button>
+            </div>
+          </div>
+          <div id="adminBetaFeedbackCardsGrid" style="display:flex;flex-direction:column;gap:12px;">
+            <!-- Rendered dynamically by loadAndRenderAdminBetaFeedback() -->
           </div>
         </div>
       </section>
@@ -3524,6 +3548,13 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- Floating Feedback Button for Trainer Chat -->
+        <div class="floating-beta-feedback-wrap" style="position:fixed;bottom:24px;right:24px;z-index:99;">
+          <button type="button" class="floating-beta-feedback-btn" id="betaFeedbackFloatBtn_trainerChat" data-feature-id="trainerChat" style="background:#f59e0b;color:#09090b;font-weight:800;padding:10px 18px;border-radius:999px;border:none;box-shadow:0 6px 20px rgba(245,158,11,0.45);cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:0.88rem;transition:all 0.2s;">
+            💬 Share Beta Feedback
+          </button>
         </div>
       </section>
 
@@ -4032,7 +4063,7 @@
         <!-- Floating Report Beta Bug / Feedback Button for Form Checker -->
         <div class="floating-beta-feedback-wrap" style="position:fixed;bottom:24px;right:24px;z-index:99;">
           <button type="button" class="floating-beta-feedback-btn" id="betaFeedbackFloatBtn_formCorrectionAi" data-feature-id="formCorrectionAi" style="background:#f59e0b;color:#09090b;font-weight:800;padding:10px 18px;border-radius:999px;border:none;box-shadow:0 6px 20px rgba(245,158,11,0.45);cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:0.88rem;transition:all 0.2s;">
-            🐞 Report Beta Bug / Feedback
+            💬 Share Beta Feedback
           </button>
         </div>
       </section>
@@ -4270,7 +4301,7 @@
         <!-- Floating Report Beta Bug / Feedback Button -->
         <div class="floating-beta-feedback-wrap" style="position:fixed;bottom:24px;right:24px;z-index:99;">
           <button type="button" class="floating-beta-feedback-btn" id="betaFeedbackFloatBtn_wearableSync" data-feature-id="wearableSync" style="background:#f59e0b;color:#09090b;font-weight:800;padding:10px 18px;border-radius:999px;border:none;box-shadow:0 6px 20px rgba(245,158,11,0.45);cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:0.88rem;transition:all 0.2s;">
-            🐞 Report Beta Bug / Feedback
+            💬 Share Beta Feedback
           </button>
         </div>
       </section>
@@ -4332,7 +4363,7 @@
         <!-- Floating Report Beta Bug / Feedback Button -->
         <div class="floating-beta-feedback-wrap" style="position:fixed;bottom:24px;right:24px;z-index:99;">
           <button type="button" class="floating-beta-feedback-btn" id="betaFeedbackFloatBtn_mealPlanAi" data-feature-id="mealPlanAi" style="background:#f59e0b;color:#09090b;font-weight:800;padding:10px 18px;border-radius:999px;border:none;box-shadow:0 6px 20px rgba(245,158,11,0.45);cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:0.88rem;transition:all 0.2s;">
-            🐞 Report Beta Bug / Feedback
+            💬 Share Beta Feedback
           </button>
         </div>
       </section>
@@ -4432,41 +4463,119 @@
   </div>
 </div>
 
-<!-- CLOSED BETA BUG REPORT & FEEDBACK MODAL -->
+<!-- CLOSED BETA TESTER FEEDBACK & REVIEWS MODAL -->
 <div class="modal-backdrop" id="betaFeedbackModal" style="display:none;">
-  <div class="modal-card" style="max-width:500px;border-radius:18px;background:var(--bg-card, #1c1c1f);border:1px solid var(--glass-border);color:var(--text-main, #f4f4f5);box-shadow:0 20px 40px rgba(0,0,0,0.5);">
+  <div class="modal-card" style="max-width:540px;border-radius:18px;background:var(--bg-card, #1c1c1f);border:1px solid var(--glass-border);color:var(--text-main, #f4f4f5);box-shadow:0 20px 40px rgba(0,0,0,0.5);">
     <div class="modal-head" style="border-bottom:1px solid var(--glass-border);padding-bottom:14px;">
       <div>
         <span class="section-kicker" style="color:#f59e0b;font-size:0.75rem;">VIP BETA TESTER TELEMETRY</span>
-        <h2 style="font-size:1.35rem;font-weight:800;margin:4px 0 0;color:var(--glass-text-primary);">Report Beta Bug / Feedback</h2>
+        <h2 style="font-size:1.35rem;font-weight:800;margin:4px 0 0;color:var(--glass-text-primary);">Tester Feedback &amp; Review</h2>
       </div>
       <button class="close-btn" id="betaFeedbackModalCloseBtn" type="button">&times;</button>
     </div>
 
     <form id="betaFeedbackForm" onsubmit="return false;" style="margin-top:16px;">
       <input type="hidden" id="betaFeedbackFeatureId" value="" />
+      <input type="hidden" id="betaFeedbackRating" value="5" />
 
       <div class="modal-fields" style="display:grid;gap:14px;">
+        <!-- Feature Selection -->
         <label class="full-field" style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;font-weight:700;">
-          Feedback Category
-          <select id="betaFeedbackTypeSelect" style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;">
-            <option value="bug">🐛 Visual Glitch or Crash Bug</option>
-            <option value="accuracy">🎯 Sensor / Model Accuracy Issue</option>
-            <option value="feature">💡 Feature Suggestion or Improvement</option>
-            <option value="performance">⚡ Performance / Latency Feedback</option>
+          Feature Under Review
+          <select id="betaFeedbackFeatureSelect" style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;">
+            <optgroup label="🧪 Beta Features">
+              <option value="formCorrectionAi">👁️ AI Camera Form Checker (Beta)</option>
+              <option value="trainerChat">💬 Coach 1-on-1 Messaging (Beta)</option>
+              <option value="voiceRecipeStudio">🎙️ Voice-Dictated Recipe Studio (Beta)</option>
+              <option value="barcodeScanner">📷 Product Barcode Scanner &amp; Vault (Beta)</option>
+            </optgroup>
+            <optgroup label="⏳ Upcoming Features (Sandboxes)">
+              <option value="wearableSync">⌚ Apple Watch BLE Sync (Upcoming)</option>
+              <option value="mealPlanAi">🍲 AI Grocery &amp; Meal Prep (Upcoming)</option>
+              <option value="bodyScan3D">🧬 3D Body Composition Mesh (Upcoming)</option>
+              <option value="gymCrowdMeter">📊 Live Gym Occupancy Meter (Upcoming)</option>
+            </optgroup>
+            <optgroup label="✅ Live Features">
+              <option value="workoutTracking">🏋️‍♂️ Live Workout Tracker &amp; Logging</option>
+              <option value="exerciseLibrary">📖 Exercise Library &amp; Movement Guides</option>
+              <option value="startingLoad">🧮 Starting Load &amp; 1RM Calculator</option>
+              <option value="gymChallenges">🏆 Gym Challenges &amp; Streaks</option>
+              <option value="foodLogging">🍎 Daily Nutrition &amp; Calorie Tracking</option>
+              <option value="macroCalculator">🥗 Macro &amp; Calorie Engine</option>
+              <option value="customFoods">🥑 Custom Foods &amp; Recipe Database</option>
+              <option value="aiCoach">🤖 FitFuel AI Coach &amp; Assistant</option>
+              <option value="progressTracking">📈 Body Metrics &amp; Progress Tracker</option>
+              <option value="bodyAnalysis">📐 3D Anthropometric Body Scan</option>
+              <option value="gpsActivity">🗺️ GPS Outdoor Run &amp; Walk Tracker</option>
+              <option value="memberPlans">💳 Gym Membership &amp; Access Passes</option>
+              <option value="attendanceTracking">📋 Turnstile &amp; Class Check-In Log</option>
+              <option value="qrEntry">📱 Contactless QR Turnstile Pass</option>
+              <option value="classBooking">📅 Group Fitness Class Booking</option>
+              <option value="adminPortal">🛡️ Gym Admin &amp; Staff Console</option>
+              <option value="gymPlanner">🗓️ Daily Gym Workout Planner</option>
+              <option value="socialStoryCard">📸 Milestone &amp; Story Card Generator</option>
+              <option value="pwaOfflineSync">📶 Offline-First Sync Engine</option>
+              <option value="hydrationTracker">💧 Intelligent Hydration &amp; Electrolytes</option>
+              <option value="audioRestTimer">⏱️ Audio Cues &amp; Rest Interval Timer</option>
+              <option value="equipmentEngine">⚙️ Equipment Alternative Engine</option>
+              <option value="rateLimitingSecurity">🔒 Security Audit &amp; Rate Limiting</option>
+              <option value="foodScannerAi">🔍 AI Nutrition Visual Recognition</option>
+              <option value="voiceCoach">🗣️ Interactive Audio Voice Trainer</option>
+            </optgroup>
+            <optgroup label="⚡ Platform">
+              <option value="general">⚡ General FitFuel Platform Experience</option>
+            </optgroup>
           </select>
         </label>
 
+        <!-- 1-5 Star Rating Picker -->
+        <div>
+          <label style="display:block;font-size:0.84rem;font-weight:700;margin-bottom:6px;">
+            Overall Tester Rating: <span id="betaFeedbackRatingLabel" style="color:#f59e0b;font-weight:800;">5 / 5 (Excellent)</span>
+          </label>
+          <div id="betaFeedbackStarPicker" style="display:flex;gap:6px;font-size:1.6rem;cursor:pointer;" aria-label="1 to 5 Star Rating">
+            <span class="star-btn" data-star="1" style="color:#f59e0b;transition:transform 0.15s;">★</span>
+            <span class="star-btn" data-star="2" style="color:#f59e0b;transition:transform 0.15s;">★</span>
+            <span class="star-btn" data-star="3" style="color:#f59e0b;transition:transform 0.15s;">★</span>
+            <span class="star-btn" data-star="4" style="color:#f59e0b;transition:transform 0.15s;">★</span>
+            <span class="star-btn" data-star="5" style="color:#f59e0b;transition:transform 0.15s;">★</span>
+          </div>
+        </div>
+
+        <!-- Feedback Category -->
         <label class="full-field" style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;font-weight:700;">
-          Detailed Description
-          <textarea id="betaFeedbackDescInput" rows="4" placeholder="Describe the behavior you observed or any suggestions..." required style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;resize:vertical;"></textarea>
+          Review Type
+          <select id="betaFeedbackTypeSelect" style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;">
+            <option value="review">⭐ Feature Review &amp; Evaluation</option>
+            <option value="accuracy">🎯 Sensor / Model Biometric Accuracy</option>
+            <option value="feature">💡 Enhancement / Suggestion</option>
+            <option value="bug">🐛 Visual Glitch or Technical Bug</option>
+          </select>
+        </label>
+
+        <!-- Pros -->
+        <label class="full-field" style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;font-weight:700;">
+          <span style="color:#10b981;">✅ What worked well? (Pros / Highlights)</span>
+          <textarea id="betaFeedbackProsInput" rows="2" placeholder="Highlight what you liked, responsiveness, bar tracking accuracy, etc..." style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;resize:vertical;"></textarea>
+        </label>
+
+        <!-- Cons / Improvements -->
+        <label class="full-field" style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;font-weight:700;">
+          <span style="color:#f59e0b;">⚠️ What needs improvement? (Cons / Friction Points)</span>
+          <textarea id="betaFeedbackConsInput" rows="2" placeholder="Note down any glitches, camera angle issues, or missing features..." style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;resize:vertical;"></textarea>
+        </label>
+
+        <!-- Additional Notes & Telemetry Description -->
+        <label class="full-field" style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;font-weight:700;">
+          <span>Detailed Notes &amp; Observations</span>
+          <textarea id="betaFeedbackDescInput" rows="2" placeholder="Describe the behavior you observed or any suggestions..." style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;resize:vertical;"></textarea>
         </label>
       </div>
 
       <div style="margin-top:20px;display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="outline-button" id="betaFeedbackCancelBtn" style="padding:10px 18px;border-radius:10px;">Cancel</button>
         <button type="button" class="solid-button" id="betaFeedbackSubmitBtn" style="background:#f59e0b;color:#09090b;font-weight:800;padding:10px 22px;border-radius:10px;">
-          Send Feedback 📨
+          Submit Tester Review 📨
         </button>
       </div>
     </form>
@@ -4922,7 +5031,10 @@
         <span class="section-kicker">CUSTOM MEAL BUILDER</span>
         <h2>Build Your Custom Dish from Ingredients</h2>
       </div>
-      <button class="close-btn" data-close>&times;</button>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="floating-beta-feedback-btn outline-button small" id="betaFeedbackFloatBtn_voiceRecipeStudio" data-feature-id="voiceRecipeStudio" style="border-color:#f59e0b;color:#f59e0b;font-weight:700;font-size:0.75rem;padding:4px 10px;border-radius:8px;">💬 Share Beta Feedback</button>
+        <button class="close-btn" data-close>&times;</button>
+      </div>
     </div>
 
     <form id="recipeBuilderForm" onsubmit="return false;">
@@ -6472,7 +6584,10 @@
         <h2>Barcode Scanner</h2>
         <p style="margin:2px 0 0;font-size:0.84rem;color:var(--glass-text-secondary);">Point camera at packaging or enter numeric UPC code.</p>
       </div>
-      <button class="close-btn" id="closeBarcodeModalBtn">&times;</button>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="floating-beta-feedback-btn outline-button small" id="betaFeedbackFloatBtn_barcodeScanner" data-feature-id="barcodeScanner" style="border-color:#f59e0b;color:#f59e0b;font-weight:700;font-size:0.75rem;padding:4px 10px;border-radius:8px;">💬 Share Beta Feedback</button>
+        <button class="close-btn" id="closeBarcodeModalBtn">&times;</button>
+      </div>
     </div>
 
     <div style="margin-top:16px;">

@@ -31,6 +31,22 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_beta_entitlements_user_feat ON beta_entitl
 CREATE INDEX IF NOT EXISTS idx_beta_entitlements_status ON beta_entitlements(status);
 `;
 
+const DDL_BETA_FEEDBACK_TABLE = `
+CREATE TABLE IF NOT EXISTS beta_feedback (
+  id TEXT PRIMARY KEY,
+  userId TEXT NOT NULL,
+  userName TEXT,
+  userEmail TEXT,
+  featureId TEXT NOT NULL,
+  rating INTEGER NOT NULL DEFAULT 5,
+  pros TEXT NOT NULL,
+  cons TEXT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_beta_feedback_feat ON beta_feedback(featureId);
+CREATE INDEX IF NOT EXISTS idx_beta_feedback_created ON beta_feedback(createdAt);
+`;
+
 async function initDatabaseSchema(db) {
   try {
     // 1. Ensure users table exists with role column
@@ -45,7 +61,10 @@ async function initDatabaseSchema(db) {
     // 2. Ensure beta_entitlements table exists
     await db.exec(DDL_BETA_ENTITLEMENTS_TABLE);
 
-    // 3. Seed demo users and default entitlements if empty
+    // 3. Ensure beta_feedback table exists
+    await db.exec(DDL_BETA_FEEDBACK_TABLE);
+
+    // 4. Seed demo users and default entitlements if empty
     try {
       const existingUser = await db.get("SELECT id FROM users WHERE email = ?", ["admin@fitfuel.app"]);
       if (!existingUser) {
@@ -86,6 +105,47 @@ async function initDatabaseSchema(db) {
           ["ent_seed_3", "elena.r@fitfuel.test", "voiceRecipeStudio", "pending", "Google Pixel 8 Pro (Android 14)", "Need hands-free voice dictation for macro recipe tracking in the kitchen.", pastIso, null, null]
         );
       }
+
+      // Seed beta_feedback if empty
+      const fbCountRes = await db.get("SELECT COUNT(*) as count FROM beta_feedback");
+      if (!fbCountRes || Number(fbCountRes.count) === 0) {
+        const seed1 = [
+          "fb_seed_1",
+          "marcus.chen@fitfuel.test",
+          "Marcus Chen",
+          "marcus.chen@fitfuel.test",
+          "formCorrectionAi",
+          5,
+          "Real-time barbell squat depth angle and spine alignment tracker was lightning fast with zero lag. Clear parallel depth visual badge.",
+          "Would love an auditory beep prompt when passing 90 degrees parallel so I don't have to look at the screen while lifting heavy.",
+          new Date(Date.now() - 86400000).toISOString()
+        ];
+        const seed2 = [
+          "fb_seed_2",
+          "marcus.chen@fitfuel.test",
+          "Marcus Chen",
+          "marcus.chen@fitfuel.test",
+          "wearableSync",
+          5,
+          "Instant BLE connection with Apple Watch Ultra 2. The PPG ECG pulse waveform visualizer on screen rendered smoothly without battery drain.",
+          "Add quick-switch reconnect if moving between cardio treadmill and free weights.",
+          new Date(Date.now() - 43200000).toISOString()
+        ];
+        const seed3 = [
+          "fb_seed_3",
+          "elena.r@fitfuel.test",
+          "Elena Rostova",
+          "elena.r@fitfuel.test",
+          "voiceRecipeStudio",
+          4,
+          "Hands-free voice dictation extracted ingredients and calculated protein accurately while my hands were covered in food prep. PDF export looks great.",
+          "Occasional background kitchen blender noise can insert duplicate words.",
+          new Date(Date.now() - 21600000).toISOString()
+        ];
+        await db.run("INSERT OR IGNORE INTO beta_feedback (id, userId, userName, userEmail, featureId, rating, pros, cons, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", seed1);
+        await db.run("INSERT OR IGNORE INTO beta_feedback (id, userId, userName, userEmail, featureId, rating, pros, cons, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", seed2);
+        await db.run("INSERT OR IGNORE INTO beta_feedback (id, userId, userName, userEmail, featureId, rating, pros, cons, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", seed3);
+      }
     } catch (seedErr) {
       console.warn("[initDatabaseSchema] Seed error:", seedErr.message);
     }
@@ -97,5 +157,6 @@ async function initDatabaseSchema(db) {
 module.exports = {
   DDL_USERS_TABLE,
   DDL_BETA_ENTITLEMENTS_TABLE,
+  DDL_BETA_FEEDBACK_TABLE,
   initDatabaseSchema
 };

@@ -177,6 +177,105 @@ const GYM_FEATURES = {
     actionRoute: "/app/admin",
     icon: "shield"
   },
+  gymPlanner: {
+    id: "gymPlanner",
+    name: "Daily Gym Planner & Sub-Muscle Balancer",
+    tagline: "Stratified round-robin muscle balancing with MET calorie burning",
+    category: "workout",
+    description: "Custom daily workout planner with stratified round-robin sub-muscle group balancing, number steppers, and MET calorie calculations.",
+    status: "available",
+    badgeVariant: "available",
+    actionRoute: "/app/gym-planner",
+    icon: "clipboard"
+  },
+  socialStoryCard: {
+    id: "socialStoryCard",
+    name: "Glassmorphic Social PR Story Cards",
+    tagline: "1080x1920 Instagram Story and X/Twitter achievement generator",
+    category: "community",
+    description: "High-resolution glassmorphic PR badge and workout summary card exporter for sharing personal records on social platforms.",
+    status: "available",
+    badgeVariant: "available",
+    actionRoute: "/app/social-card",
+    icon: "share-2"
+  },
+  pwaOfflineSync: {
+    id: "pwaOfflineSync",
+    name: "Offline PWA & Turso Cloud Sync",
+    tagline: "Zero-signal gym basement resilience with offline background queue",
+    category: "hardware",
+    description: "Progressive Web App engine enabling full offline logging in basements, auto-reconnecting and syncing with Turso Cloud.",
+    status: "available",
+    badgeVariant: "available",
+    actionRoute: "/app/profile",
+    icon: "wifi-off"
+  },
+  hydrationTracker: {
+    id: "hydrationTracker",
+    name: "Interactive 12-Cup Hydration Tracker",
+    tagline: "Tactile water balance tracking with persistent local synchronization",
+    category: "nutrition",
+    description: "Interactive 12-cup water intake manager with tactile controls, hydration milestones, and daily fluid balance calculations.",
+    status: "available",
+    badgeVariant: "available",
+    actionRoute: "/app/nutrition",
+    icon: "droplet"
+  },
+  audioRestTimer: {
+    id: "audioRestTimer",
+    name: "Web Audio Cues & Rest Timer",
+    tagline: "Hands-free synthesized beeps, tempo metronome, and vocal rest warnings",
+    category: "workout",
+    description: "Web Audio API real-time sound synthesizer providing countdown beeps, rep completion chimes, and vocal speech intervals.",
+    status: "available",
+    badgeVariant: "available",
+    actionRoute: "/app/workout",
+    icon: "volume-2"
+  },
+  equipmentEngine: {
+    id: "equipmentEngine",
+    name: "Exercise Equipment Engine & Swaps",
+    tagline: "Intelligent biomechanical movement swaps for crowded gym floors",
+    category: "workout",
+    description: "Dynamic alternative exercise recommender that swaps barbell, dumbbell, cable, and machine movements based on equipment availability.",
+    status: "available",
+    badgeVariant: "available",
+    actionRoute: "/app/exercises",
+    icon: "repeat"
+  },
+  rateLimitingSecurity: {
+    id: "rateLimitingSecurity",
+    name: "Enterprise Security & Rate Limiting",
+    tagline: "In-memory sliding-window request protection and payload sanitization",
+    category: "membership",
+    description: "Sliding-window rate limiter protecting authentication endpoints and AI generation against abuse with strict payload filtering.",
+    status: "available",
+    badgeVariant: "available",
+    actionRoute: "/app/admin",
+    icon: "lock"
+  },
+  foodScannerAi: {
+    id: "foodScannerAi",
+    name: "AI Food Photo & Meal Plate Vision",
+    tagline: "Visual plate photo recognition for automated macronutrient auditing",
+    category: "nutrition",
+    description: "Multimodal food photo classification identifying portions, macro distribution, and logging items directly into nutrition logs.",
+    status: "available",
+    badgeVariant: "available",
+    actionRoute: "/app/nutrition",
+    icon: "camera"
+  },
+  voiceCoach: {
+    id: "voiceCoach",
+    name: "Interactive Voice Mode & Coaching",
+    tagline: "Live bidirectional voice dialogue for hands-free workout guidance",
+    category: "community",
+    description: "Bidirectional voice conversation engine delivering spoken coaching, encouragement, and rep counting while training.",
+    status: "available",
+    badgeVariant: "available",
+    actionRoute: "/app/ai-coach",
+    icon: "radio"
+  },
 
   // --- CLOSED BETA FEATURES ---
   formCorrectionAi: {
@@ -200,6 +299,7 @@ const GYM_FEATURES = {
     status: "beta",
     badgeVariant: "beta",
     actionRoute: "/app/messages",
+    technicalReason: "End-to-end Signal protocol encryption keys undergoing multi-device sync audit.",
     icon: "message-square"
   },
   voiceRecipeStudio: {
@@ -211,6 +311,7 @@ const GYM_FEATURES = {
     status: "beta",
     badgeVariant: "beta",
     actionRoute: "/app/recipe-studio",
+    technicalReason: "Web Speech API microphone acoustic model undergoing accent calibration.",
     icon: "mic"
   },
   barcodeScanner: {
@@ -222,8 +323,11 @@ const GYM_FEATURES = {
     status: "beta",
     badgeVariant: "beta",
     actionRoute: "/app/barcode-scanner",
+    technicalReason: "Barcode continuous autofocus camera stream optimized for low-light gym floors.",
     icon: "barcode"
   },
+
+  // --- UPCOMING (COMING SOON) FEATURES WITH INTERACTIVE SANDBOXES ---
   wearableSync: {
     id: "wearableSync",
     name: "Apple Watch & Whoop Sync",
@@ -250,8 +354,6 @@ const GYM_FEATURES = {
     estimatedArrival: "Q3 2026",
     icon: "shopping-bag"
   },
-
-  // --- UPCOMING (COMING SOON) FEATURES WITH INTERACTIVE SANDBOXES ---
   bodyScan3D: {
     id: "bodyScan3D",
     name: "3D Body Composition Mesh",
@@ -276,7 +378,7 @@ const GYM_FEATURES = {
     technicalReason: "Hardware optical turnstile sensors are being deployed at gym locations.",
     estimatedArrival: "Q2 2026",
     actionRoute: "/app/crowd-meter",
-    icon: "users"
+    icon: "activity"
   }
 };
 

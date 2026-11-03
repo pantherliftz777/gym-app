@@ -31,6 +31,7 @@ export const AdminBetaApprovalsPage: React.FC = () => {
     totalBetaFeatures: 7
   });
   const [applicants, setApplicants] = useState<ApplicantRecord[]>([]);
+  const [feedbackList, setFeedbackList] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -39,6 +40,24 @@ export const AdminBetaApprovalsPage: React.FC = () => {
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const loadFeedback = async () => {
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('ff_token') : null;
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'x-demo-admin': '1'
+      };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const res = await fetch('/api/admin/beta/feedback', { headers });
+      if (res.ok) {
+        const data = await res.json();
+        setFeedbackList(data.feedback || data.items || []);
+      }
+    } catch (e: any) {
+      console.warn('Failed to load feedback:', e.message);
+    }
   };
 
   const loadData = async () => {
@@ -277,18 +296,23 @@ export const AdminBetaApprovalsPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800">
           <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
             <span className="text-xs text-zinc-400 font-semibold px-2">Status:</span>
-            {['all', 'pending', 'approved', 'rejected'].map((s) => (
+            {['all', 'pending', 'approved', 'rejected', 'feedback'].map((s) => (
               <button
                 key={s}
                 type="button"
-                onClick={() => setFilterStatus(s)}
+                onClick={() => {
+                  setFilterStatus(s);
+                  if (s === 'feedback' && !feedbackList.length) {
+                    loadFeedback();
+                  }
+                }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all min-h-[36px] ${
                   filterStatus === s
                     ? 'bg-purple-500 text-white shadow-md'
                     : 'bg-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-700'
                 }`}
               >
-                {s === 'all' ? 'All Applicants' : s}
+                {s === 'all' ? 'All Applicants' : s === 'feedback' ? '💬 Tester Reviews' : s}
               </button>
             ))}
           </div>
@@ -305,37 +329,72 @@ export const AdminBetaApprovalsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Section 5 Mandate: Interactive Approval Table */}
-        <section aria-label="Beta Applicants Table" className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse" data-testid="beta-approvals-table">
-              <thead>
-                <tr className="border-b border-zinc-800 bg-zinc-900/80 text-xs font-semibold uppercase tracking-wider text-zinc-400">
-                  <th scope="col" className="py-3.5 px-4">Applicant Name</th>
-                  <th scope="col" className="py-3.5 px-4">Email</th>
-                  <th scope="col" className="py-3.5 px-4">Requested Feature</th>
-                  <th scope="col" className="py-3.5 px-4">Device Details</th>
-                  <th scope="col" className="py-3.5 px-4">Application Date</th>
-                  <th scope="col" className="py-3.5 px-4">Status</th>
-                  <th scope="col" className="py-3.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-800/60">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={7} className="text-center py-12 text-zinc-400">
-                      <div className="inline-flex items-center gap-2">
-                        <span className="animate-spin text-lg">⏳</span> Loading applicants queue...
-                      </div>
-                    </td>
+        {filterStatus === 'feedback' ? (
+          <section aria-label="Beta Tester Reviews" className="space-y-4">
+            {feedbackList.length === 0 ? (
+              <div className="p-12 text-center text-zinc-400 bg-zinc-900/60 border border-zinc-800 rounded-2xl">
+                No tester reviews submitted yet.
+              </div>
+            ) : (
+              feedbackList.map((fb, idx) => (
+                <div key={fb.id || idx} className="p-5 rounded-2xl bg-zinc-900/80 border border-zinc-800 shadow-md space-y-3">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <span className="text-sm font-bold text-white">⚡ {fb.feature_key}</span>
+                      <span className="text-xs text-zinc-400 ml-2">by {fb.user_id || 'anonymous'}</span>
+                    </div>
+                    <span className="text-amber-400 font-bold text-sm">
+                      {'★'.repeat(Number(fb.rating) || 5)} ({fb.rating || 5}/5)
+                    </span>
+                  </div>
+                  {fb.pros && (
+                    <div className="p-3 rounded-xl bg-emerald-950/20 border-l-4 border-emerald-500 text-xs text-emerald-200">
+                      <strong className="block text-emerald-400 uppercase tracking-wider text-[10px] mb-1">Pros:</strong>
+                      {fb.pros}
+                    </div>
+                  )}
+                  {fb.cons && (
+                    <div className="p-3 rounded-xl bg-amber-950/20 border-l-4 border-amber-500 text-xs text-amber-200">
+                      <strong className="block text-amber-400 uppercase tracking-wider text-[10px] mb-1">Cons &amp; Improvements:</strong>
+                      {fb.cons}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </section>
+        ) : (
+          /* Section 5 Mandate: Interactive Approval Table */
+          <section aria-label="Beta Applicants Table" className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm border-collapse" data-testid="beta-approvals-table">
+                <thead>
+                  <tr className="border-b border-zinc-800 bg-zinc-900/80 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                    <th scope="col" className="py-3.5 px-4">Applicant Name</th>
+                    <th scope="col" className="py-3.5 px-4">Email</th>
+                    <th scope="col" className="py-3.5 px-4">Requested Feature</th>
+                    <th scope="col" className="py-3.5 px-4">Device Details</th>
+                    <th scope="col" className="py-3.5 px-4">Application Date</th>
+                    <th scope="col" className="py-3.5 px-4">Status</th>
+                    <th scope="col" className="py-3.5 px-4 text-right">Actions</th>
                   </tr>
-                ) : filteredApplicants.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="text-center py-12 text-zinc-400">
-                      No applications found matching your criteria.
-                    </td>
-                  </tr>
-                ) : (
+                </thead>
+                <tbody className="divide-y divide-zinc-800/60">
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={7} className="text-center py-12 text-zinc-400">
+                        <div className="inline-flex items-center gap-2">
+                          <span className="animate-spin text-lg">⏳</span> Loading applicants queue...
+                        </div>
+                      </td>
+                    </tr>
+                  ) : filteredApplicants.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="text-center py-12 text-zinc-400">
+                        No applications found matching your criteria.
+                      </td>
+                    </tr>
+                  ) : (
                   filteredApplicants.map((app) => (
                     <tr
                       key={app.id}
@@ -429,6 +488,7 @@ export const AdminBetaApprovalsPage: React.FC = () => {
             </table>
           </div>
         </section>
+        )}
       </main>
 
       {/* Section 5 Mandate: Localhost Persona Switcher Toolbar */}

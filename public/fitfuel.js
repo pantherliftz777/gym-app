@@ -5190,10 +5190,12 @@ function initAdminPortalListeners() {
   const tabUsers = $('#adminTabUsers');
   const tabBeta = $('#adminTabBetaFeatures');
   const tabBetaTesters = $('#adminTabBetaTesters');
+  const tabFeedback = $('#adminTabBetaFeedback');
   const compPane = $('#adminComplaintsViewPane');
   const usersPane = $('#adminUsersViewPane');
   const betaPane = $('#adminBetaFeaturesViewPane');
   const betaTestersPane = $('#adminBetaTestersViewPane');
+  const feedbackPane = $('#adminBetaFeedbackViewPane');
 
   if (tabComp && tabUsers && compPane && usersPane) {
     tabComp.onclick = () => {
@@ -5201,10 +5203,12 @@ function initAdminPortalListeners() {
       tabUsers.className = 'outline-button small';
       if (tabBeta) tabBeta.className = 'outline-button small';
       if (tabBetaTesters) tabBetaTesters.className = 'outline-button small';
+      if (tabFeedback) tabFeedback.className = 'outline-button small';
       compPane.style.display = 'block';
       usersPane.style.display = 'none';
       if (betaPane) betaPane.style.display = 'none';
       if (betaTestersPane) betaTestersPane.style.display = 'none';
+      if (feedbackPane) feedbackPane.style.display = 'none';
       renderFilteredComplaints();
     };
 
@@ -5213,10 +5217,12 @@ function initAdminPortalListeners() {
       tabComp.className = 'outline-button small';
       if (tabBeta) tabBeta.className = 'outline-button small';
       if (tabBetaTesters) tabBetaTesters.className = 'outline-button small';
+      if (tabFeedback) tabFeedback.className = 'outline-button small';
       compPane.style.display = 'none';
       usersPane.style.display = 'block';
       if (betaPane) betaPane.style.display = 'none';
       if (betaTestersPane) betaTestersPane.style.display = 'none';
+      if (feedbackPane) feedbackPane.style.display = 'none';
       loadAndRenderAdminUsers();
     };
 
@@ -5226,10 +5232,12 @@ function initAdminPortalListeners() {
         tabComp.className = 'outline-button small';
         tabUsers.className = 'outline-button small';
         if (tabBetaTesters) tabBetaTesters.className = 'outline-button small';
+        if (tabFeedback) tabFeedback.className = 'outline-button small';
         compPane.style.display = 'none';
         usersPane.style.display = 'none';
         betaPane.style.display = 'block';
         if (betaTestersPane) betaTestersPane.style.display = 'none';
+        if (feedbackPane) feedbackPane.style.display = 'none';
         if (window.FitFuelBeta) window.FitFuelBeta.loadAdminDashboard();
       };
     }
@@ -5240,11 +5248,29 @@ function initAdminPortalListeners() {
         tabComp.className = 'outline-button small';
         tabUsers.className = 'outline-button small';
         if (tabBeta) tabBeta.className = 'outline-button small';
+        if (tabFeedback) tabFeedback.className = 'outline-button small';
         compPane.style.display = 'none';
         usersPane.style.display = 'none';
         if (betaPane) betaPane.style.display = 'none';
         betaTestersPane.style.display = 'block';
+        if (feedbackPane) feedbackPane.style.display = 'none';
         loadAndRenderAdminBetaTesters();
+      };
+    }
+
+    if (tabFeedback && feedbackPane) {
+      tabFeedback.onclick = () => {
+        tabFeedback.className = 'solid-button small';
+        tabComp.className = 'outline-button small';
+        tabUsers.className = 'outline-button small';
+        if (tabBeta) tabBeta.className = 'outline-button small';
+        if (tabBetaTesters) tabBetaTesters.className = 'outline-button small';
+        compPane.style.display = 'none';
+        usersPane.style.display = 'none';
+        if (betaPane) betaPane.style.display = 'none';
+        if (betaTestersPane) betaTestersPane.style.display = 'none';
+        feedbackPane.style.display = 'block';
+        loadAndRenderAdminBetaFeedback();
       };
     }
   }
@@ -5539,17 +5565,51 @@ function openBetaApplyModal(featureId, featureName) {
   modal.classList.add('open');
 }
 
+function setBetaFeedbackStarRating(stars) {
+  const ratingInput = $('#betaFeedbackRating');
+  if (ratingInput) ratingInput.value = stars;
+  const label = $('#betaFeedbackRatingLabel');
+  const labels = {
+    1: '1 / 5 (Needs Major Work)',
+    2: '2 / 5 (Fair / Early Bugs)',
+    3: '3 / 5 (Good / Viable)',
+    4: '4 / 5 (Great / Almost Ready)',
+    5: '5 / 5 (Excellent)'
+  };
+  if (label) label.textContent = labels[stars] || `${stars} / 5`;
+  const starBtns = $$('#betaFeedbackStarPicker .star-btn');
+  starBtns.forEach(btn => {
+    const s = parseInt(btn.dataset.star, 10);
+    btn.style.color = s <= stars ? '#f59e0b' : '#52525b';
+  });
+}
+
 function openBetaFeedbackModal(featureId) {
   const modal = $('#betaFeedbackModal');
   if (!modal) return;
+  const select = $('#betaFeedbackFeatureSelect');
+  if (select && featureId) {
+    let opt = select.querySelector(`option[value="${featureId}"]`);
+    if (!opt) {
+      opt = document.createElement('option');
+      opt.value = featureId;
+      opt.textContent = featureId;
+      select.appendChild(opt);
+    }
+    select.value = featureId;
+  }
   if ($('#betaFeedbackFeatureId')) $('#betaFeedbackFeatureId').value = featureId || '';
+  if ($('#betaFeedbackProsInput')) $('#betaFeedbackProsInput').value = '';
+  if ($('#betaFeedbackConsInput')) $('#betaFeedbackConsInput').value = '';
   if ($('#betaFeedbackDescInput')) $('#betaFeedbackDescInput').value = '';
+  setBetaFeedbackStarRating(5);
   modal.style.display = 'flex';
   modal.classList.add('open');
 }
 
 window.openBetaApplyModal = openBetaApplyModal;
 window.openBetaFeedbackModal = openBetaFeedbackModal;
+window.setBetaFeedbackStarRating = setBetaFeedbackStarRating;
 
 function renderFeaturesView() {
   const frame = $('#featuresShowcaseFrame');
@@ -5771,6 +5831,92 @@ async function loadAndRenderAdminBetaTesters() {
   }
 }
 
+async function loadAndRenderAdminBetaFeedback() {
+  const grid = $('#adminBetaFeedbackCardsGrid');
+  if (!grid) return;
+  grid.innerHTML = '<div style="padding:24px;text-align:center;color:var(--glass-text-secondary);">Loading tester reviews &amp; ratings...</div>';
+
+  try {
+    const token = localStorage.getItem('ff_token');
+    const headers = { 'Content-Type': 'application/json', 'x-demo-admin': '1' };
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+
+    let res = await fetch('/api/admin/beta/feedback', { headers });
+    if (!res.ok) {
+      res = await fetch('/api/beta/feedback', { headers });
+    }
+    const data = await res.json();
+    const list = data.feedback || data.items || [];
+
+    if (!list.length) {
+      grid.innerHTML = `
+        <div style="padding:36px 20px;text-align:center;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);border-radius:14px;">
+          <div style="font-size:2rem;margin-bottom:8px;">💬</div>
+          <b style="color:var(--glass-text-primary);font-size:1.1rem;display:block;margin-bottom:4px;">No tester feedback submitted yet</b>
+          <p style="color:var(--glass-text-secondary);font-size:0.88rem;margin:0;">Approved testers can submit structured reviews (pros, cons, star ratings) directly from beta feature views.</p>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = list.map(item => {
+      const featConfig = (typeof window.GYM_FEATURES !== 'undefined' && window.GYM_FEATURES[item.feature_key]) || {
+        name: item.feature_key || 'Beta Feature',
+        icon: '⚡'
+      };
+      const created = item.created_at ? new Date(item.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Recently';
+      const rating = Number(item.rating) || 5;
+      const stars = '★'.repeat(rating) + '☆'.repeat(Math.max(0, 5 - rating));
+
+      return `
+        <div class="panel" style="border-radius:14px;padding:18px 20px;background:var(--bg-card, #18181b);border:1px solid var(--glass-border);box-shadow:0 4px 15px rgba(0,0,0,0.15);display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:1.5rem;">${featConfig.icon || '⚡'}</span>
+              <div>
+                <h4 style="margin:0;font-size:1.05rem;font-weight:800;color:var(--glass-text-primary);">${escapeHtml(featConfig.name || item.feature_key)}</h4>
+                <div style="font-size:0.8rem;color:var(--glass-text-secondary);margin-top:2px;">
+                  Tester: <span style="color:#38bdf8;font-weight:700;">${escapeHtml(item.user_id || 'anonymous')}</span> &bull; <time>${created}</time>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="color:#f59e0b;font-size:1.2rem;letter-spacing:1px;font-weight:800;">${stars}</span>
+              <span style="padding:2px 8px;border-radius:6px;background:rgba(245,158,11,0.15);color:#f59e0b;font-weight:800;font-size:0.75rem;border:1px solid rgba(245,158,11,0.3);">
+                ${rating} / 5 Stars
+              </span>
+            </div>
+          </div>
+
+          ${item.pros ? `
+            <div style="padding:10px 14px;border-radius:10px;background:rgba(16,185,129,0.08);border-left:4px solid #10b981;font-size:0.88rem;color:#e4e4e7;">
+              <strong style="color:#34d399;display:block;margin-bottom:4px;font-size:0.8rem;text-transform:uppercase;letter-spacing:0.04em;">✅ Pros &amp; What Worked Well:</strong>
+              ${escapeHtml(item.pros)}
+            </div>
+          ` : ''}
+
+          ${item.cons ? `
+            <div style="padding:10px 14px;border-radius:10px;background:rgba(245,158,11,0.08);border-left:4px solid #f59e0b;font-size:0.88rem;color:#e4e4e7;">
+              <strong style="color:#fbbf24;display:block;margin-bottom:4px;font-size:0.8rem;text-transform:uppercase;letter-spacing:0.04em;">⚠️ Cons &amp; Suggestions for Improvement:</strong>
+              ${escapeHtml(item.cons)}
+            </div>
+          ` : ''}
+
+          ${item.comment && !item.pros && !item.cons ? `
+            <div style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);font-size:0.88rem;color:#e4e4e7;">
+              <strong>Feedback Details:</strong> ${escapeHtml(item.comment)}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    grid.innerHTML = `<div style="padding:20px;color:#f87171;text-align:center;">Failed to load feedback: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+window.loadAndRenderAdminBetaFeedback = loadAndRenderAdminBetaFeedback;
+
 function initBetaEarlyAccessListeners() {
   const applyModal = $('#betaApplyModal');
   const applyCloseBtn = $('#betaApplyModalCloseBtn');
@@ -5889,14 +6035,26 @@ function initBetaEarlyAccessListeners() {
     };
   }
 
+  // Star picker click bindings
+  $$('#betaFeedbackStarPicker .star-btn').forEach(btn => {
+    btn.onclick = () => {
+      const s = parseInt(btn.dataset.star, 10);
+      setBetaFeedbackStarRating(s);
+    };
+  });
+
   if (feedbackSubmitBtn) {
     feedbackSubmitBtn.onclick = async () => {
-      const featId = $('#betaFeedbackFeatureId')?.value || '';
-      const type = $('#betaFeedbackTypeSelect')?.value || 'bug';
-      const desc = $('#betaFeedbackDescInput')?.value?.trim() || '';
+      const featId = $('#betaFeedbackFeatureSelect')?.value || $('#betaFeedbackFeatureId')?.value || 'general';
+      const type = $('#betaFeedbackTypeSelect')?.value || 'review';
+      const rating = parseInt($('#betaFeedbackRating')?.value || '5', 10);
+      const pros = $('#betaFeedbackProsInput')?.value?.trim() || '';
+      const cons = $('#betaFeedbackConsInput')?.value?.trim() || '';
+      const fallbackDesc = $('#betaFeedbackDescInput')?.value?.trim() || '';
+      const desc = pros || cons ? [pros ? `Pros: ${pros}` : '', cons ? `Cons: ${cons}` : ''].filter(Boolean).join('\n') : (fallbackDesc || 'Tester review');
 
-      if (!desc || desc.length < 3) {
-        toast('Please enter a description for your feedback.');
+      if (!pros && !cons && !fallbackDesc) {
+        toast('Please enter your pros, cons, or a brief description.');
         return;
       }
 
@@ -5904,10 +6062,12 @@ function initBetaEarlyAccessListeners() {
       feedbackSubmitBtn.textContent = 'Submitting...';
 
       try {
-        const res = await FF.betaFeedback(featId, type, desc);
+        const res = await FF.betaFeedback(featId, type, desc, rating, pros, cons);
         if (res && res.ok) {
-          toast('Thank you! Your feedback has been sent directly to the engineering team.');
+          toast('Thank you! Your beta review and ratings have been sent to the team.');
           closeFeedbackModal();
+          if ($('#betaFeedbackProsInput')) $('#betaFeedbackProsInput').value = '';
+          if ($('#betaFeedbackConsInput')) $('#betaFeedbackConsInput').value = '';
           if ($('#betaFeedbackDescInput')) $('#betaFeedbackDescInput').value = '';
         } else {
           toast('Notice: ' + (res?.error || 'Feedback logged.'));
@@ -5918,7 +6078,7 @@ function initBetaEarlyAccessListeners() {
         closeFeedbackModal();
       } finally {
         feedbackSubmitBtn.disabled = false;
-        feedbackSubmitBtn.textContent = 'Send Feedback 📨';
+        feedbackSubmitBtn.textContent = 'Submit Tester Review 📨';
       }
     };
   }
@@ -5953,6 +6113,13 @@ function initBetaEarlyAccessListeners() {
     $('#adminBetaRefreshBtn').onclick = () => {
       toast('Refreshing applicants...');
       loadAndRenderAdminBetaTesters();
+    };
+  }
+
+  if ($('#adminBetaFeedbackRefreshBtn')) {
+    $('#adminBetaFeedbackRefreshBtn').onclick = () => {
+      toast('Refreshing tester feedback...');
+      loadAndRenderAdminBetaFeedback();
     };
   }
 
@@ -12522,14 +12689,14 @@ bootApp();
 initInteractiveHeroAndAppButtons();
 initV5Features();
 
-function handleAppActionRoutes() {
+function handleAppActionRoutes(targetRoute) {
   try {
     const p = window.location.pathname;
     const hash = window.location.hash;
     const searchParams = new URLSearchParams(window.location.search);
-    const route = searchParams.get('route') || p;
+    const route = targetRoute || searchParams.get('route') || p;
 
-    if (route.includes('/admin/beta-testers')) {
+    if (route.includes('/admin/beta-testers') || route.includes('/admin/beta-approvals')) {
       isBetaDemoAdminMode = true;
       if (typeof switchView === 'function') {
         switchView('admin');
@@ -12543,8 +12710,28 @@ function handleAppActionRoutes() {
       if (typeof switchView === 'function') switchView('wearables');
     } else if (route.includes('/meal-prep')) {
       if (typeof switchView === 'function') switchView('meal-prep');
+    } else if (route.includes('/recipe-studio')) {
+      if (typeof switchView === 'function') switchView('my-foods');
+      setTimeout(() => {
+        if (typeof openRecipeBuilder === 'function') openRecipeBuilder();
+      }, 200);
+    } else if (route.includes('/barcode-scanner')) {
+      if (typeof switchView === 'function') switchView('food-log');
+      setTimeout(() => {
+        if (window.FitFuelBarcode && typeof window.FitFuelBarcode.openScanner === 'function') {
+          window.FitFuelBarcode.openScanner();
+        } else if (typeof openModal === 'function') {
+          openModal('#barcodeScannerModal');
+        }
+      }, 200);
     } else if (route.includes('/workout') || hash.includes('workout')) {
       if (typeof switchView === 'function') switchView('workouts');
+    } else if (route.includes('/exercises')) {
+      if (typeof switchView === 'function') switchView('exercise-library');
+    } else if (route.includes('/starting-load')) {
+      if (typeof switchView === 'function') switchView('starting-load');
+    } else if (route.includes('/challenge')) {
+      if (typeof switchView === 'function') switchView('challenge');
     } else if (route.includes('/classes') || hash.includes('classes')) {
       if (typeof switchView === 'function') switchView('workouts');
     } else if (route.includes('/pass') || hash.includes('pass')) {
@@ -12555,6 +12742,18 @@ function handleAppActionRoutes() {
       if (typeof switchView === 'function') switchView('posture');
     } else if (route.includes('/messages') || hash.includes('messages')) {
       if (typeof switchView === 'function') switchView('ai-coach');
+    } else if (route.includes('/my-foods')) {
+      if (typeof switchView === 'function') switchView('my-foods');
+    } else if (route.includes('/tracking')) {
+      if (typeof switchView === 'function') switchView('tracking');
+    } else if (route.includes('/body-analysis') || route.includes('/body-scan')) {
+      if (typeof switchView === 'function') switchView('body-analysis');
+    } else if (route.includes('/activity')) {
+      if (typeof switchView === 'function') switchView('activity');
+    } else if (route.includes('/planner')) {
+      if (typeof switchView === 'function') switchView('planner');
+    } else if (route.includes('/admin')) {
+      if (typeof switchView === 'function') switchView('admin');
     }
   } catch (e) {}
 }

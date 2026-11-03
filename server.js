@@ -554,6 +554,24 @@ const routes = {
     }
   },
 
+  'GET /api/admin/beta/feedback': async (req, res) => {
+    try {
+      await ensureBetaInit();
+      return await betaRouter.handleGetBetaFeedback(req, res, { db, getUser, json, readBody });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
+    }
+  },
+
+  'GET /api/beta/feedback': async (req, res) => {
+    try {
+      await ensureBetaInit();
+      return await betaRouter.handleGetBetaFeedback(req, res, { db, getUser, json, readBody });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
+    }
+  },
+
   'GET /api/features/access': async (req, res) => {
     try {
       await ensureBetaTable();
@@ -1192,19 +1210,12 @@ const routes = {
     json(res, 200, { ok: true, user_id, is_beta_tester: val });
   },
   'POST /api/beta/feedback': async (req, res) => {
-    const u = await getUser(req);
-    const { feature_key, rating, feedback_type, comment, metadata } = await readBody(req);
-    if (!feature_key) return json(res, 400, { error: 'Missing feature_key' });
-    if (!comment || String(comment).trim().length < 3) return json(res, 400, { error: 'Please enter your feedback' });
-    
-    const userEmail = (u && u.email) || 'Anonymous Tester';
-    const userName = (u && u.name) || 'Beta Tester';
-    const textContent = `[BETA FEEDBACK: ${String(feature_key).toUpperCase()}] [Type: ${feedback_type || 'feedback'}] [Rating: ${rating || 'N/A'}]\n${comment}`;
-    await db.run(
-      'INSERT INTO complaints(user_id,name,email,type,text,files,created,seen) VALUES(?,?,?,?,?,?,?,0)',
-      [u ? u.id : null, userName, userEmail, 'beta_feedback', textContent, JSON.stringify(metadata || {}), Date.now()]
-    );
-    json(res, 200, { ok: true, message: 'Thank you for your beta feedback!' });
+    try {
+      await ensureBetaInit();
+      return await betaRouter.handleBetaFeedback(req, res, { db, getUser, json, readBody });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
+    }
   },
 
   'POST /api/ai-coach': async (req, res) => {

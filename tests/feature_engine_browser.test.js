@@ -68,42 +68,42 @@ async function runBrowserTests() {
     // ----------------------------------------------------
     // TEST 2: Tab Filtering (All, Workouts & AI, Nutrition, Gym, Wearables)
     // ----------------------------------------------------
-    console.log('[TEST 2] Testing Category Tab Filtering...');
+    console.log('[TEST 2] Testing Category Tab Filtering (33 Total Features)...');
     
     // Initial cards count
     let cardCount = await page.$$eval('.feature-card', els => els.length);
-    assert.strictEqual(cardCount, 10, `Expected 10 cards in All tab, found ${cardCount}`);
+    assert.strictEqual(cardCount, 33, `Expected 33 cards in All tab, found ${cardCount}`);
 
     // Click Workouts & AI
     await page.click('button[data-tab="workouts-ai"]');
     await new Promise(r => setTimeout(r, 200));
     cardCount = await page.$$eval('.feature-card', els => els.length);
-    assert.strictEqual(cardCount, 4, `Expected 4 cards in Workouts & AI tab, found ${cardCount}`);
+    assert.strictEqual(cardCount, 16, `Expected 16 cards in Workouts & AI tab, found ${cardCount}`);
 
     // Click Nutrition
     await page.click('button[data-tab="nutrition"]');
     await new Promise(r => setTimeout(r, 200));
     cardCount = await page.$$eval('.feature-card', els => els.length);
-    assert.strictEqual(cardCount, 2, `Expected 2 cards in Nutrition tab, found ${cardCount}`);
+    assert.strictEqual(cardCount, 8, `Expected 8 cards in Nutrition tab, found ${cardCount}`);
 
     // Click Gym & Turnstile
     await page.click('button[data-tab="gym-turnstile"]');
     await new Promise(r => setTimeout(r, 200));
     cardCount = await page.$$eval('.feature-card', els => els.length);
-    assert.strictEqual(cardCount, 3, `Expected 3 cards in Gym & Turnstile tab, found ${cardCount}`);
+    assert.strictEqual(cardCount, 7, `Expected 7 cards in Gym & Turnstile tab, found ${cardCount}`);
 
     // Click Wearables
     await page.click('button[data-tab="wearables"]');
     await new Promise(r => setTimeout(r, 200));
     cardCount = await page.$$eval('.feature-card', els => els.length);
-    assert.strictEqual(cardCount, 1, `Expected 1 card in Wearables tab, found ${cardCount}`);
+    assert.strictEqual(cardCount, 2, `Expected 2 cards in Wearables tab, found ${cardCount}`);
 
     // Back to All
     await page.click('button[data-tab="all"]');
     await new Promise(r => setTimeout(r, 200));
     cardCount = await page.$$eval('.feature-card', els => els.length);
-    assert.strictEqual(cardCount, 10, `Expected 10 cards in All tab, found ${cardCount}`);
-    console.log('  [PASS] All 5 category tabs filtered correctly.');
+    assert.strictEqual(cardCount, 33, `Expected 33 cards in All tab, found ${cardCount}`);
+    console.log('  [PASS] All 5 category tabs filtered correctly across 33 features.');
 
     // ----------------------------------------------------
     // TEST 3: Sandbox 1 - formCorrectionAi (Pose Biomechanics)

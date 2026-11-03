@@ -527,3 +527,99 @@ export async function handleAdminBetaReject(req: any, res: any, ctx: RouteContex
     entitlement: updated
   });
 }
+
+export async function handleBetaFeedback(req: any, res: any, ctx: RouteContext): Promise<void> {
+  const { db, getUser, json, readBody } = ctx;
+  const user = await extractAuthUser(req, getUser);
+  const body = await readBody(req);
+
+  const { featureId, feature_key, rating, pros, cons, comment, metadata, userId, userName, userEmail } = body || {};
+  const featKey = featureId || feature_key || body?.feature;
+  if (!featKey) {
+    return json(res, 400, { ok: false, error: "featureId is required." });
+  }
+
+  const effectiveUserId = (user && (user.email || user.id)) || userId || "anonymous_tester";
+  const effectiveUserName = (user && user.name) || userName || (effectiveUserId.includes("@") ? effectiveUserId.split("@")[0] : "Beta Tester");
+  const effectiveUserEmail = (user && user.email) || userEmail || (effectiveUserId.includes("@") ? effectiveUserId : `${effectiveUserId}@fitfuel.test`);
+  const numRating = Number(rating);
+  const effectiveRating = isNaN(numRating) ? 5 : Math.max(1, Math.min(5, Math.round(numRating)));
+  const effectivePros = (pros && String(pros).trim()) || (comment && String(comment).trim()) || "Feature functioned smoothly and reliably.";
+  const effectiveCons = (cons && String(cons).trim()) || "None noted.";
+
+  const id = `fb_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+  const now = new Date().toISOString();
+
+  await db.run(
+    "INSERT INTO beta_feedback (id, userId, userName, userEmail, featureId, rating, pros, cons, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [id, effectiveUserId, effectiveUserName, effectiveUserEmail, featKey, effectiveRating, effectivePros, effectiveCons, now]
+  );
+
+  // Maintain compatibility with complaints table
+  try {
+    const textContent = `[BETA FEEDBACK: ${String(featKey).toUpperCase()}] [Rating: ${effectiveRating}/5]\nPROS: ${effectivePros}\nCONS/IMPROVEMENTS: ${effectiveCons}`;
+    await db.run(
+      "INSERT INTO complaints(user_id, name, email, type, text, files, created, seen) VALUES(?, ?, ?, ?, ?, ?, ?, 0)",
+      [user ? user.id : null, effectiveUserName, effectiveUserEmail, "beta_feedback", textContent, JSON.stringify(metadata || {}), Date.now()]
+    );
+  } catch (compErr) {}
+
+  json(res, 200, {
+    ok: true,
+    message: "Thank you for your structured beta feedback! Our engineering team will review it.",
+    feedback: {
+      id,
+      userId: effectiveUserId,
+      user_id: effectiveUserId,
+      userName: effectiveUserName,
+      userEmail: effectiveUserEmail,
+      featureId: featKey,
+      feature_key: featKey,
+      rating: effectiveRating,
+      pros: effectivePros,
+      cons: effectiveCons,
+      createdAt: now,
+      created_at: now
+    }
+  });
+}
+
+export async function handleGetBetaFeedback(req: any, res: any, ctx: RouteContext): Promise<void> {
+  const { db, getUser, json } = ctx;
+  const user = await extractAuthUser(req, getUser);
+  const urlObj = new URL(req.url, "http://localhost");
+  const featureFilter = urlObj.searchParams.get("featureId") || "all";
+
+  let sql = "SELECT * FROM beta_feedback WHERE 1=1";
+  const args: any[] = [];
+  if (featureFilter && featureFilter !== "all") {
+    sql += " AND featureId = ?";
+    args.push(featureFilter);
+  }
+  sql += " ORDER BY createdAt DESC";
+
+  const rows = await db.all(sql, args).catch(() => []);
+  const enriched = rows.map((r: any) => {
+    const feat = getFeature(r.featureId);
+    return {
+      ...r,
+      feature_key: r.featureId,
+      user_id: r.userId,
+      created_at: r.createdAt,
+      featureName: feat ? feat.name : r.featureId
+    };
+  });
+
+  const total = enriched.length;
+  const avgRating = total > 0 ? (enriched.reduce((acc: number, curr: any) => acc + (Number(curr.rating) || 5), 0) / total).toFixed(1) : "5.0";
+
+  json(res, 200, {
+    ok: true,
+    stats: {
+      total,
+      avgRating
+    },
+    feedback: enriched
+  });
+}
+

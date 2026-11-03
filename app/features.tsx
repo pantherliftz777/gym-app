@@ -130,20 +130,29 @@ export const FeaturesPage: React.FC = () => {
     switch (id) {
       case 'workoutTracking': return '🏋️‍♂️';
       case 'exerciseLibrary': return '📖';
-      case 'startingLoad': return '🔢';
+      case 'startingLoad': return '🧮';
       case 'gymChallenges': return '🏆';
-      case 'foodLogging': return '🍽️';
+      case 'foodLogging': return '🍎';
       case 'macroCalculator': return '🥗';
-      case 'customFoods': return '🍎';
+      case 'customFoods': return '🥑';
       case 'aiCoach': return '🤖';
       case 'progressTracking': return '📈';
       case 'bodyAnalysis': return '📐';
       case 'gpsActivity': return '🗺️';
       case 'memberPlans': return '💳';
-      case 'attendanceTracking': return '📅';
+      case 'attendanceTracking': return '📋';
       case 'qrEntry': return '📱';
-      case 'classBooking': return '🗓️';
+      case 'classBooking': return '📅';
       case 'adminPortal': return '🛡️';
+      case 'gymPlanner': return '🗓️';
+      case 'socialStoryCard': return '📸';
+      case 'pwaOfflineSync': return '📶';
+      case 'hydrationTracker': return '💧';
+      case 'audioRestTimer': return '⏱️';
+      case 'equipmentEngine': return '⚙️';
+      case 'rateLimitingSecurity': return '🔒';
+      case 'foodScannerAi': return '🔍';
+      case 'voiceCoach': return '🗣️';
       case 'formCorrectionAi': return '👁️';
       case 'trainerChat': return '💬';
       case 'voiceRecipeStudio': return '🎙️';
@@ -238,10 +247,10 @@ export const FeaturesPage: React.FC = () => {
         <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none border-b border-zinc-800">
           <span className="text-xs font-bold text-zinc-400 uppercase tracking-wider px-2">Access Tier:</span>
           {[
-            { id: 'all' as TierTab, label: 'All Capabilities', count: featuresList.length },
-            { id: 'live' as TierTab, label: 'Live (Ready)', count: featuresList.filter(f => f.status === 'available').length },
-            { id: 'beta' as TierTab, label: 'Beta', count: featuresList.filter(f => f.status === 'beta').length },
-            { id: 'coming-soon' as TierTab, label: 'Coming Soon', count: featuresList.filter(f => f.status === 'coming-soon').length },
+            { id: 'all' as TierTab, label: `All (${featuresList.length})`, count: featuresList.length },
+            { id: 'live' as TierTab, label: 'Live / Ready-to-Live', count: featuresList.filter(f => f.status === 'available').length },
+            { id: 'beta' as TierTab, label: 'Beta Features', count: featuresList.filter(f => f.status === 'beta').length },
+            { id: 'coming-soon' as TierTab, label: 'Upcoming / Coming Soon', count: featuresList.filter(f => f.status === 'coming-soon').length },
           ].map((tab) => (
             <button
               key={tab.id}

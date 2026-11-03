@@ -10,7 +10,8 @@ const testFiles = [
   'tests/beta_access_e2e.test.js',
   'tests/daily_gym_planner.test.js',
   'tests/voice_recipe_and_barcode_scanner.test.js',
-  'tests/gated_beta_approvals.test.js'
+  'tests/gated_beta_approvals.test.js',
+  'tests/beta_feedback_engine.test.js'
 ];
 
 function runTestFile(file) {
