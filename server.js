@@ -2669,6 +2669,7 @@ function serveStatic(req, res) {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p === '/') p = '/index.html';
   if (p === '/features' || p === '/features/') p = '/features.html';
+  if (p === '/catalog' || p === '/catalog/' || p === '/feature-catalog' || p === '/feature-catalog/') p = '/fitfuel-feature-catalog.html';
   if (p === '/app/admin/beta-approvals' || p === '/app/admin/beta-approvals/' || p === '/admin/beta-approvals' || p === '/admin/beta-approvals/') {
     p = '/admin-beta-approvals.html';
   }
