@@ -27,10 +27,10 @@
     "key": "food-scanner",
     "name": "Food Photo Scan",
     "description": "AI visual plate and food photo recognition for automated macronutrient auditing and meal logging.",
-    "access_level": "beta_testers",
+    "access_level": "all_users",
     "views": [],
     "category": "Nutrition Vision",
-    "updated_at": 1793526524693,
+    "updated_at": 1796373180223,
     "updated_by": "system"
   },
   {

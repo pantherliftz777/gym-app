@@ -3074,9 +3074,115 @@ if ($('#saveRecipeToMyFoodsBtn')) {
   };
 }
 
-/* ================= CAMERA / PHOTO AI FOOD SCANNER ================= */
+/* ================= CAMERA / PHOTO AI FOOD SCANNER & QUANTITY ADVISOR ================= */
 let camPhotoData = null;
 let camDetectedItem = null;
+let camLatestGuidance = null;
+let camManualEditMode = false;
+
+function getNutritionContext(mealType = 'Lunch') {
+  const entries = (log && log[today()]) ? log[today()] : [];
+  const consumed = entries.reduce((acc, item) => {
+    acc.calories += Number(item.k ?? item.calories ?? 0) || 0;
+    acc.protein += Number(item.p ?? item.protein ?? 0) || 0;
+    acc.carbs += Number(item.c ?? item.carbs ?? 0) || 0;
+    acc.fat += Number(item.f ?? item.fat ?? 0) || 0;
+    return acc;
+  }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
+
+  return {
+    meal: mealType,
+    fitnessGoal: (profile && profile.goal) ? profile.goal : 'Maintain weight',
+    dailyTargets: {
+      calories: (profile && profile.cal) ? Number(profile.cal) : 2000,
+      protein: (profile && profile.p) ? Number(profile.p) : 150,
+      carbs: (profile && profile.c) ? Number(profile.c) : 200,
+      fat: (profile && profile.f) ? Number(profile.f) : 65
+    },
+    consumedToday: consumed
+  };
+}
+
+function renderNutritionQuantityGuidance(containerEl, guidance, onApply) {
+  if (!containerEl || !guidance) return;
+  containerEl.style.display = 'block';
+
+  const incItems = Array.isArray(guidance.increase) ? guidance.increase : [];
+  const decItems = Array.isArray(guidance.decrease) ? guidance.decrease : [];
+  const opt = guidance.optimizedFood || {};
+  const remAfter = guidance.remainingAfterMeal || {};
+  const verdict = guidance.verdict || 'AI Assessment';
+
+  const verdictColor = verdict.includes('Over') || verdict.includes('High Fat')
+    ? '#ef4444'
+    : verdict.includes('Needs') || verdict.includes('High Carb')
+      ? '#f59e0b'
+      : '#10b981';
+
+  containerEl.innerHTML = `
+    <div class="ff-advisor-card">
+      <div class="ff-advisor-header">
+        <div>
+          <span class="ff-advisor-kicker">AI QUANTITY &amp; PORTION ADVISOR</span>
+          <div class="ff-advisor-summary">${escapeHtml(guidance.summary || '')}</div>
+        </div>
+        <span class="ff-advisor-verdict" style="background:${verdictColor}22;color:${verdictColor};border:1px solid ${verdictColor}55;">
+          ${escapeHtml(verdict)}
+        </span>
+      </div>
+
+      <div class="ff-advisor-grid">
+        <div class="ff-advisor-col ff-advisor-inc">
+          <div class="ff-advisor-col-title">🔼 Increase Quantity (बढ़ाएं)</div>
+          ${incItems.map(item => `
+            <div class="ff-advisor-item">
+              <div class="ff-advisor-item-top">
+                <b>${escapeHtml(item.item || '')}</b>
+                <span class="ff-delta-badge inc">${escapeHtml(item.deltaLabel || '')}</span>
+              </div>
+              <p>${escapeHtml(item.reason || '')}</p>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="ff-advisor-col ff-advisor-dec">
+          <div class="ff-advisor-col-title">🔽 Decrease Quantity (कम करें)</div>
+          ${decItems.map(item => `
+            <div class="ff-advisor-item">
+              <div class="ff-advisor-item-top">
+                <b>${escapeHtml(item.item || '')}</b>
+                <span class="ff-delta-badge dec">${escapeHtml(item.deltaLabel || '')}</span>
+              </div>
+              <p>${escapeHtml(item.reason || '')}</p>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <div class="ff-advisor-footer">
+        <div class="ff-advisor-remaining">
+          Remaining today after this meal:
+          <b>${remAfter.calories ?? 0} kcal</b> &bull;
+          <b>${remAfter.protein ?? 0}g P</b> &bull;
+          <b>${remAfter.carbs ?? 0}g C</b> &bull;
+          <b>${remAfter.fat ?? 0}g F</b>
+        </div>
+        ${typeof onApply === 'function' ? `
+          <button type="button" class="solid-button small ff-apply-opt-btn" style="background:#10b981;color:#09090b;font-weight:800;padding:7px 14px;border-radius:8px;white-space:nowrap;">
+            ✨ Apply Suggested (${opt.calories || 0} kcal · ${opt.protein || 0}g P)
+          </button>
+        ` : ''}
+      </div>
+    </div>
+  `;
+
+  if (typeof onApply === 'function') {
+    const applyBtn = containerEl.querySelector('.ff-apply-opt-btn');
+    if (applyBtn) {
+      applyBtn.onclick = () => onApply(opt, guidance);
+    }
+  }
+}
 
 function compressImage(file, maxW, cb) {
   const fr = new FileReader();
@@ -3098,6 +3204,8 @@ function compressImage(file, maxW, cb) {
 function openCameraScanner() {
   camPhotoData = null;
   camDetectedItem = null;
+  camLatestGuidance = null;
+  camManualEditMode = false;
 
   if ($('#camStep1')) $('#camStep1').style.display = 'block';
   if ($('#camStep2')) $('#camStep2').style.display = 'none';
@@ -3106,8 +3214,23 @@ function openCameraScanner() {
   if ($('#camDrop')) $('#camDrop').style.display = 'block';
   if ($('#startCamAnalyzeBtn')) $('#startCamAnalyzeBtn').style.display = 'none';
   if ($('#camFileInput')) $('#camFileInput').value = '';
+  if ($('#camFoodHintInput')) $('#camFoodHintInput').value = '';
+  if ($('#camQuantityAdvisorBox')) $('#camQuantityAdvisorBox').innerHTML = '';
 
   openModal('#cameraModal');
+}
+
+if ($('#switchToManualFoodBtn')) {
+  $('#switchToManualFoodBtn').onclick = () => {
+    closeModal('#cameraModal');
+    openFoodModal();
+  };
+}
+if ($('#switchToPhotoScanBtn')) {
+  $('#switchToPhotoScanBtn').onclick = () => {
+    closeModal('#foodModal');
+    openCameraScanner();
+  };
 }
 
 function handleCamFile(file) {
@@ -3179,6 +3302,55 @@ if (camDrop) {
   };
 }
 
+async function refreshCamQuantityAdvice() {
+  const box = $('#camQuantityAdvisorBox');
+  if (!box) return;
+  const meal = ($('#camTargetMeal') ? $('#camTargetMeal').value : 'Lunch');
+  const ctx = getNutritionContext(meal);
+  const foodPayload = {
+    foodName: ($('#camResultNameInput') ? $('#camResultNameInput').value.trim() : '') || (camDetectedItem && camDetectedItem.name) || 'Scanned Meal',
+    portionGrams: Number($('#camPortionGrams') ? $('#camPortionGrams').value : 250) || 250,
+    calories: Number($('#camCalInput') ? $('#camCalInput').value : 0) || 0,
+    protein: Number($('#camPInput') ? $('#camPInput').value : 0) || 0,
+    carbs: Number($('#camCInput') ? $('#camCInput').value : 0) || 0,
+    fat: Number($('#camFInput') ? $('#camFInput').value : 0) || 0,
+    ingredients: (camDetectedItem && Array.isArray(camDetectedItem.ingredients)) ? camDetectedItem.ingredients : [],
+    manualOverride: true,
+    ...ctx
+  };
+
+  try {
+    const res = await FF.analyzeFoodNutrition(foodPayload);
+    if (res && res.guidance) {
+      camLatestGuidance = res.guidance;
+      renderNutritionQuantityGuidance(box, res.guidance, (opt) => {
+        camManualEditMode = true;
+        if ($('#camPortionGrams')) $('#camPortionGrams').value = opt.portionGrams;
+        if ($('#camCalInput')) $('#camCalInput').value = opt.calories;
+        if ($('#camPInput')) $('#camPInput').value = opt.protein;
+        if ($('#camCInput')) $('#camCInput').value = opt.carbs;
+        if ($('#camFInput')) $('#camFInput').value = opt.fat;
+        syncCamHeaderSummary();
+        toast(`Applied AI portion balance (${opt.calories} kcal, ${opt.protein}g P)!`);
+      });
+    }
+  } catch (err) {}
+}
+
+function syncCamHeaderSummary() {
+  const g = Number($('#camPortionGrams') ? $('#camPortionGrams').value : 250) || 250;
+  const k = Number($('#camCalInput') ? $('#camCalInput').value : 0) || 0;
+  const p = Number($('#camPInput') ? $('#camPInput').value : 0) || 0;
+  const c = Number($('#camCInput') ? $('#camCInput').value : 0) || 0;
+  const f = Number($('#camFInput') ? $('#camFInput').value : 0) || 0;
+  const nameVal = ($('#camResultNameInput') ? $('#camResultNameInput').value.trim() : '') || 'Detected Meal';
+
+  if ($('#camResultName')) $('#camResultName').textContent = nameVal;
+  if ($('#camResultMacros')) {
+    $('#camResultMacros').textContent = `${k} kcal · ${p}g P · ${c}g C · ${f}g F (${g}g)`;
+  }
+}
+
 if ($('#startCamAnalyzeBtn')) {
   $('#startCamAnalyzeBtn').onclick = async () => {
     if (!camPhotoData) return toast('Please capture or choose a food photo first');
@@ -3188,38 +3360,70 @@ if ($('#startCamAnalyzeBtn')) {
 
     const statusEl = $('#camAnalyzeStatusText');
     const steps = [
-      'Scanning photo details with Vision AI...',
+      'Scanning food photo with Vision AI...',
       'Recognizing food textures & ingredients...',
-      'Estimating serving size & calculating macros...'
+      'Calculating nutrients & AI Increase/Decrease guidance...'
     ];
     let stepIdx = 0;
     if (statusEl) statusEl.textContent = steps[0];
     const timer = setInterval(() => {
       stepIdx++;
       if (stepIdx < steps.length && statusEl) statusEl.textContent = steps[stepIdx];
-    }, 600);
+    }, 550);
 
     try {
-      // Analyze with AI using OpenRouter free cascade or smart vision estimation
       const targetMeal = ($('#camTargetMeal') ? $('#camTargetMeal').value : 'Lunch');
-      const detected = await FF.aiPredictFood('Healthy balanced meal with rice, vegetables and protein', targetMeal).catch(() => ({
-        name: 'Mixed Rice & Protein Bowl',
-        detail: 'Standard meal plate',
+      const hint = ($('#camFoodHintInput') ? $('#camFoodHintInput').value.trim() : '');
+      const ctx = getNutritionContext(targetMeal);
+
+      const res = await FF.analyzeFoodNutrition({
+        image: camPhotoData,
+        description: hint,
+        ...ctx
+      });
+
+      clearInterval(timer);
+      const detected = (res && res.food) || {
+        name: hint || 'Mixed Rice & Protein Bowl',
+        detail: '280g plate serving',
         portionGrams: 280,
         calories: 420,
         protein: 26,
         carbs: 52,
-        fat: 12
-      }));
-
-      clearInterval(timer);
+        fat: 12,
+        ingredients: ['Protein Source', 'Carbohydrate Base']
+      };
       camDetectedItem = detected;
+      camManualEditMode = false;
 
-      // Populate Step 3
       if ($('#camResultThumb')) $('#camResultThumb').src = camPhotoData;
-      if ($('#camResultName')) $('#camResultName').textContent = detected.name || 'Detected Meal';
+      if ($('#camResultNameInput')) $('#camResultNameInput').value = detected.name || 'Detected Meal';
       if ($('#camPortionGrams')) $('#camPortionGrams').value = detected.portionGrams || 250;
-      updateCamResultMacros();
+      if ($('#camCalInput')) $('#camCalInput').value = detected.calories || 0;
+      if ($('#camPInput')) $('#camPInput').value = detected.protein || 0;
+      if ($('#camCInput')) $('#camCInput').value = detected.carbs || 0;
+      if ($('#camFInput')) $('#camFInput').value = detected.fat || 0;
+      syncCamHeaderSummary();
+
+      const ingWrap = $('#camDetectedIngredientsList');
+      if (ingWrap) {
+        const ings = Array.isArray(detected.ingredients) ? detected.ingredients : [];
+        ingWrap.innerHTML = ings.map(ing => `<span class="ff-ing-chip">${escapeHtml(ing)}</span>`).join('');
+      }
+
+      if (res && res.guidance) {
+        camLatestGuidance = res.guidance;
+        renderNutritionQuantityGuidance($('#camQuantityAdvisorBox'), res.guidance, (opt) => {
+          camManualEditMode = true;
+          if ($('#camPortionGrams')) $('#camPortionGrams').value = opt.portionGrams;
+          if ($('#camCalInput')) $('#camCalInput').value = opt.calories;
+          if ($('#camPInput')) $('#camPInput').value = opt.protein;
+          if ($('#camCInput')) $('#camCInput').value = opt.carbs;
+          if ($('#camFInput')) $('#camFInput').value = opt.fat;
+          syncCamHeaderSummary();
+          toast(`Applied AI portion balance (${opt.calories} kcal, ${opt.protein}g P)!`);
+        });
+      }
 
       if ($('#camStep2')) $('#camStep2').style.display = 'none';
       if ($('#camStep3')) $('#camStep3').style.display = 'block';
@@ -3233,7 +3437,10 @@ if ($('#startCamAnalyzeBtn')) {
 }
 
 function updateCamResultMacros() {
-  if (!camDetectedItem) return;
+  if (!camDetectedItem || camManualEditMode) {
+    syncCamHeaderSummary();
+    return;
+  }
   const g = parseFloat($('#camPortionGrams') ? $('#camPortionGrams').value : 250) || 250;
   const baseG = camDetectedItem.portionGrams || 250;
   const ratio = g / baseG;
@@ -3243,12 +3450,26 @@ function updateCamResultMacros() {
   const c = Math.round((camDetectedItem.carbs || 45) * ratio);
   const f = Math.round((camDetectedItem.fat || 10) * ratio);
 
-  if ($('#camResultMacros')) {
-    $('#camResultMacros').textContent = `${k} kcal · ${p}g P · ${c}g C · ${f}g F (${g}g)`;
-  }
+  if ($('#camCalInput')) $('#camCalInput').value = k;
+  if ($('#camPInput')) $('#camPInput').value = p;
+  if ($('#camCInput')) $('#camCInput').value = c;
+  if ($('#camFInput')) $('#camFInput').value = f;
+  syncCamHeaderSummary();
 }
 
 if ($('#camPortionGrams')) $('#camPortionGrams').oninput = updateCamResultMacros;
+if ($('#camResultNameInput')) $('#camResultNameInput').oninput = syncCamHeaderSummary;
+['#camCalInput', '#camPInput', '#camCInput', '#camFInput'].forEach(sel => {
+  const el = $(sel);
+  if (el) {
+    el.oninput = () => {
+      camManualEditMode = true;
+      syncCamHeaderSummary();
+    };
+  }
+});
+if ($('#camRefreshAdviceBtn')) $('#camRefreshAdviceBtn').onclick = refreshCamQuantityAdvice;
+if ($('#camTargetMeal')) $('#camTargetMeal').onchange = refreshCamQuantityAdvice;
 
 if ($('#camRetakeBtn')) {
   $('#camRetakeBtn').onclick = () => {
@@ -3258,17 +3479,13 @@ if ($('#camRetakeBtn')) {
 
 if ($('#camConfirmAddBtn')) {
   $('#camConfirmAddBtn').onclick = () => {
-    if (!camDetectedItem) return;
     const g = parseFloat($('#camPortionGrams') ? $('#camPortionGrams').value : 250) || 250;
-    const baseG = camDetectedItem.portionGrams || 250;
-    const ratio = g / baseG;
-
-    const k = Math.round((camDetectedItem.calories || 350) * ratio);
-    const p = Math.round((camDetectedItem.protein || 20) * ratio);
-    const c = Math.round((camDetectedItem.carbs || 45) * ratio);
-    const f = Math.round((camDetectedItem.fat || 10) * ratio);
+    const k = Math.max(0, Math.round(Number($('#camCalInput') ? $('#camCalInput').value : 0) || 0));
+    const p = Math.max(0, Math.round(Number($('#camPInput') ? $('#camPInput').value : 0) || 0));
+    const c = Math.max(0, Math.round(Number($('#camCInput') ? $('#camCInput').value : 0) || 0));
+    const f = Math.max(0, Math.round(Number($('#camFInput') ? $('#camFInput').value : 0) || 0));
     const meal = ($('#camTargetMeal') ? $('#camTargetMeal').value : 'Lunch');
-    const name = camDetectedItem.name || 'Photo Logged Meal';
+    const name = ($('#camResultNameInput') ? $('#camResultNameInput').value.trim() : '') || (camDetectedItem && camDetectedItem.name) || 'Photo Logged Meal';
 
     const d = today();
     log[d] = log[d] || [];
@@ -3276,7 +3493,7 @@ if ($('#camConfirmAddBtn')) {
       meal,
       name,
       portion: g,
-      detail: `${g}g portion · Scanned with AI `,
+      detail: `${g}g portion · ${p}g P · ${c}g C · ${f}g F · Photo AI`,
       image: camPhotoData,
       k,
       calories: k,
@@ -3290,16 +3507,23 @@ if ($('#camConfirmAddBtn')) {
     closeModal('#cameraModal');
     renderFoodLog();
     renderDashboard();
-    toast(`Added "${name}" to ${meal} with photo!`);
+    toast(`Added "${name}" to ${meal} with AI photo nutrients!`);
   };
 }
 
-/* ---------- Food Search & Add Modal ---------- */
+/* ---------- Food Search & Add Modal (Manual + Search + AI Advice) ---------- */
+let manualMacroOverride = false;
+
 function openFoodModal() {
-  $('#foodSearchInput').value = '';
-  $('#foodSearchResults').style.display = 'none';
+  manualMacroOverride = false;
+  if ($('#foodSearchInput')) $('#foodSearchInput').value = '';
+  if ($('#foodSearchResults')) $('#foodSearchResults').style.display = 'none';
+  if ($('#foodModalAdviceBox')) {
+    $('#foodModalAdviceBox').style.display = 'none';
+    $('#foodModalAdviceBox').innerHTML = '';
+  }
   selectedBaseFood = COMMON_FOODS[0];
-  $('#foodPortionInput').value = 100;
+  if ($('#foodPortionInput')) $('#foodPortionInput').value = 100;
   calcPortionNutrients();
   openModal('#foodModal');
 }
@@ -3438,6 +3662,7 @@ const COMMON_FOODS = [
 let selectedBaseFood = COMMON_FOODS[0];
 
 function calcPortionNutrients() {
+  if (manualMacroOverride) return;
   const g = Number($('#foodPortionInput') ? $('#foodPortionInput').value : 100) || 100;
   const ratio = g / 100;
   if ($('#foodCalInput')) $('#foodCalInput').value = Math.round((selectedBaseFood.k || 0) * ratio);
@@ -3447,6 +3672,66 @@ function calcPortionNutrients() {
 }
 
 if ($('#foodPortionInput')) $('#foodPortionInput').oninput = calcPortionNutrients;
+['#foodCalInput', '#foodPInput', '#foodCInput', '#foodFInput'].forEach(sel => {
+  const el = $(sel);
+  if (el) {
+    el.oninput = () => { manualMacroOverride = true; };
+  }
+});
+
+async function refreshManualFoodAdvice() {
+  const box = $('#foodModalAdviceBox');
+  if (!box) return;
+  const meal = ($('#foodMealSelect') ? $('#foodMealSelect').value : 'Snack');
+  const foodName = ($('#foodSearchInput') ? $('#foodSearchInput').value.trim() : '') || (selectedBaseFood && selectedBaseFood.name) || 'Custom Meal';
+  const portionGrams = Math.max(1, Number($('#foodPortionInput') ? $('#foodPortionInput').value : 100) || 100);
+  const calories = Math.max(0, Number($('#foodCalInput') ? $('#foodCalInput').value : 0) || 0);
+  const protein = Math.max(0, Number($('#foodPInput') ? $('#foodPInput').value : 0) || 0);
+  const carbs = Math.max(0, Number($('#foodCInput') ? $('#foodCInput').value : 0) || 0);
+  const fat = Math.max(0, Number($('#foodFInput') ? $('#foodFInput').value : 0) || 0);
+
+  const btn = $('#analyzeManualFoodAdviceBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Analyzing portions & targets...';
+  }
+
+  try {
+    const ctx = getNutritionContext(meal);
+    const res = await FF.analyzeFoodNutrition({
+      foodName,
+      portionGrams,
+      calories,
+      protein,
+      carbs,
+      fat,
+      manualOverride: true,
+      ...ctx
+    });
+    if (res && res.guidance) {
+      renderNutritionQuantityGuidance(box, res.guidance, (opt) => {
+        manualMacroOverride = true;
+        if ($('#foodPortionInput')) $('#foodPortionInput').value = opt.portionGrams;
+        if ($('#foodCalInput')) $('#foodCalInput').value = opt.calories;
+        if ($('#foodPInput')) $('#foodPInput').value = opt.protein;
+        if ($('#foodCInput')) $('#foodCInput').value = opt.carbs;
+        if ($('#foodFInput')) $('#foodFInput').value = opt.fat;
+        toast(`Applied AI suggested quantities (${opt.calories} kcal, ${opt.protein}g P)!`);
+      });
+    }
+  } catch (e) {
+    toast(e.message || 'Unable to generate portion advice');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '🤖 Get AI Increase / Decrease Quantity Advice';
+    }
+  }
+}
+
+if ($('#analyzeManualFoodAdviceBtn')) {
+  $('#analyzeManualFoodAdviceBtn').onclick = refreshManualFoodAdvice;
+}
 
 if ($('#foodSearchInput')) {
   $('#foodSearchInput').oninput = e => {
@@ -3488,11 +3773,13 @@ window.selectSearchFood = function(idx) {
   const matches = COMMON_FOODS.filter(f => f.name.toLowerCase().includes(q));
   const f = matches[idx] || COMMON_FOODS[idx];
   if (!f) return;
+  manualMacroOverride = false;
   selectedBaseFood = f;
   if ($('#foodSearchInput')) $('#foodSearchInput').value = f.name;
   const res = $('#foodSearchResults');
   if (res) res.style.display = 'none';
   calcPortionNutrients();
+  refreshManualFoodAdvice();
 };
 
 /* AI Food Predictor Button */
@@ -3509,7 +3796,13 @@ if ($('#aiPredictFoodBtn')) {
     btn.textContent = 'Estimating...';
 
     try {
-      const data = await FF.aiPredictFood(query, meal);
+      const ctx = getNutritionContext(meal);
+      const result = await FF.analyzeFoodNutrition({
+        foodName: query,
+        ...ctx
+      });
+      const data = result.food || await FF.aiPredictFood(query, meal);
+      manualMacroOverride = false;
       selectedBaseFood = {
         name: data.name || query,
         k: Math.round((data.calories || 200) / ((data.portionGrams || 100) / 100)),
@@ -3523,6 +3816,19 @@ if ($('#aiPredictFoodBtn')) {
       if ($('#foodPInput')) $('#foodPInput').value = data.protein;
       if ($('#foodCInput')) $('#foodCInput').value = data.carbs;
       if ($('#foodFInput')) $('#foodFInput').value = data.fat;
+      if (result.guidance && $('#foodModalAdviceBox')) {
+        renderNutritionQuantityGuidance($('#foodModalAdviceBox'), result.guidance, (opt) => {
+          manualMacroOverride = true;
+          if ($('#foodPortionInput')) $('#foodPortionInput').value = opt.portionGrams;
+          if ($('#foodCalInput')) $('#foodCalInput').value = opt.calories;
+          if ($('#foodPInput')) $('#foodPInput').value = opt.protein;
+          if ($('#foodCInput')) $('#foodCInput').value = opt.carbs;
+          if ($('#foodFInput')) $('#foodFInput').value = opt.fat;
+          toast(`Applied AI suggested quantities (${opt.calories} kcal, ${opt.protein}g P)!`);
+        });
+      } else {
+        refreshManualFoodAdvice();
+      }
       toast(`AI estimated ${data.calories} kcal for ${data.name || query}`);
     } catch (e) {
       toast(e.message || 'AI prediction unavailable');
@@ -3537,14 +3843,14 @@ function confirmAddFood() {
   const name = $('#foodSearchInput').value.trim() || selectedBaseFood.name;
   const meal = $('#foodMealSelect').value;
   const g = Number($('#foodPortionInput').value) || 100;
-  const k = Number($('#foodCalInput').value);
-  const p = Number($('#foodPInput').value);
-  const c = Number($('#foodCInput').value);
-  const f = Number($('#foodFInput').value);
+  const k = Math.max(0, Math.round(Number($('#foodCalInput').value) || 0));
+  const p = Math.max(0, Math.round(Number($('#foodPInput').value) || 0));
+  const c = Math.max(0, Math.round(Number($('#foodCInput').value) || 0));
+  const f = Math.max(0, Math.round(Number($('#foodFInput').value) || 0));
 
   const d = today();
   log[d] = log[d] || [];
-  log[d].push({ meal, name, detail: `${g} g portion`, k, p, c, f });
+  log[d].push({ meal, name, detail: `${g} g portion · ${p}g P · ${c}g C · ${f}g F`, k, p, c, f });
   store.set('log', log);
   recordDailyActivity('meal');
   closeModal('#foodModal');
@@ -10428,36 +10734,27 @@ if ($('#triggerMealAnalysisBtn')) {
     resDiv.innerHTML = '<div style="color:var(--glass-text-secondary);font-style:italic;">Analyzing plate ingredients with AI nutrition model...</div>';
 
     try {
-      const prompt = `Analyze this meal: "${text}". Provide accurate estimates for:
-1. Food Item Name
-2. Portion Size (grams)
-3. Total Calories (kcal)
-4. Protein (g)
-5. Carbs (g)
-6. Fat (g)
-Format as JSON: {"name": string, "calories": number, "protein": number, "carbs": number, "fat": number, "summary": string}`;
-      const raw = await FF.callAI(prompt, 'You are a sports dietitian. Output valid JSON.');
-      let parsed = null;
-      try {
-        const jsonMatch = raw.match(/\{[\s\S]*\}/);
-        if (jsonMatch) parsed = JSON.parse(jsonMatch[0]);
-      } catch (e) {}
-
-      if (!parsed) {
-        parsed = { name: text.slice(0, 30), calories: 420, protein: 32, carbs: 45, fat: 12, summary: 'Nutrient-dense balanced athletic meal.' };
-      }
+      const ctx = getNutritionContext('Lunch');
+      const res = await FF.analyzeFoodNutrition({ foodName: text, ...ctx });
+      const parsed = res.food || { name: text.slice(0, 30), portionGrams: 250, calories: 420, protein: 32, carbs: 45, fat: 12 };
 
       lastAnalyzedMeal = parsed;
       resDiv.innerHTML = `
-        <b style="color:var(--ff-text-primary);font-size:0.95rem;">${parsed.name}</b>
-        <div style="display:flex;gap:12px;margin:8px 0;font-size:0.85rem;">
+        <b style="color:var(--ff-text-primary);font-size:0.95rem;">${escapeHtml(parsed.name)}</b>
+        <div style="display:flex;gap:12px;margin:8px 0;font-size:0.85rem;flex-wrap:wrap;">
           <span style="color:#f59e0b;"><b>${parsed.calories}</b> kcal</span>
           <span style="color:#38bdf8;"><b>${parsed.protein}g</b> Protein</span>
           <span style="color:#16c79a;"><b>${parsed.carbs}g</b> Carbs</span>
           <span style="color:#8b5cf6;"><b>${parsed.fat}g</b> Fat</span>
         </div>
-        <p style="font-size:0.8rem;color:var(--glass-text-secondary);margin:0;">${parsed.summary || ''}</p>
+        <div id="mealAnalysisAdviceInner"></div>
       `;
+      if (res.guidance && $('#mealAnalysisAdviceInner')) {
+        renderNutritionQuantityGuidance($('#mealAnalysisAdviceInner'), res.guidance, (opt) => {
+          lastAnalyzedMeal = { ...parsed, ...opt };
+          toast(`Applied AI portion balance (${opt.calories} kcal, ${opt.protein}g P)!`);
+        });
+      }
       $('#logAnalyzedMealBtn').style.display = 'inline-flex';
     } catch (err) {
       resDiv.innerHTML = `<div style="color:#ef4444;">Analysis note: ${err.message}. Please retry.</div>`;

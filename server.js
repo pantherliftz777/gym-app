@@ -11,6 +11,7 @@ const FF_ALGO = require('./public/algo.js');
 const betaFeatures = require('./beta-features.js');
 const { initDatabaseSchema } = require('./server/db/schema.js');
 const betaRouter = require('./server/routers/betaRouter.js');
+const nutritionAdvisor = require('./shared/nutritionAdvisor.js');
 
 let betaInitPromise = null;
 function ensureBetaInit() {
@@ -1301,6 +1302,146 @@ const routes = {
       model: 'fitfuel-elite-coach',
       content: generateDynamicCoachChatResponse(prompt, chatMessages)
     });
+  },
+
+  'POST /api/nutrition/analyze-food': async (req, res) => {
+    try {
+      const body = await readBody(req);
+      const {
+        image = null,
+        foodName = '',
+        description = '',
+        portionGrams = null,
+        calories = null,
+        protein = null,
+        carbs = null,
+        fat = null,
+        manualOverride = false,
+        meal = 'Lunch',
+        dailyTargets = {},
+        consumedToday = {},
+        fitnessGoal = 'Maintain weight',
+        openRouterKey = null
+      } = body || {};
+
+      const queryText = String(foodName || description || '').trim();
+      let foodResult = null;
+      let providerUsed = 'fitfuel-nutrition-engine';
+      let aiIncrease = null;
+      let aiDecrease = null;
+
+      // 1. If manualOverride is NOT set and user didn't pass explicit manual macros, run Vision / Text AI first
+      const hasManualMacros = manualOverride || (calories !== null && protein !== null && carbs !== null && fat !== null && queryText.length > 0 && !image);
+
+      if (!hasManualMacros && (image || queryText)) {
+        const systemMsg = 'You are an expert sports dietitian and food vision analyzer. Return STRICT valid JSON only. Never use emojis.';
+        const userText = [
+          image ? 'Identify every food item visible in this meal photo and estimate realistic serving weight and macros.' : `Analyze this meal description: "${queryText}"`,
+          queryText && image ? `User description/notes: "${queryText}"` : '',
+          portionGrams ? `Estimated portion weight: ${portionGrams}g` : '',
+          `Meal slot: ${meal}. User fitness goal: ${fitnessGoal}.`,
+          `User daily targets: ${JSON.stringify(dailyTargets)}. Consumed so far today: ${JSON.stringify(consumedToday)}.`,
+          'Respond ONLY with JSON matching: {"name": string, "detail": string, "portionGrams": number, "calories": number, "protein": number, "carbs": number, "fat": number, "fiber": number, "ingredients": string[], "increase": [{"item": string, "deltaLabel": string, "reason": string}], "decrease": [{"item": string, "deltaLabel": string, "reason": string}]}'
+        ].filter(Boolean).join('\n');
+
+        const userContent = image
+          ? [
+              { type: 'text', text: userText },
+              { type: 'image_url', image_url: { url: image } }
+            ]
+          : userText;
+
+        try {
+          const aiRes = await Promise.race([
+            callOpenRouterAiPipeline({
+              chatMessages: [
+                { role: 'system', content: systemMsg },
+                { role: 'user', content: userContent }
+              ],
+              isJson: true,
+              hasImages: Boolean(image),
+              userOpenRouterKey: openRouterKey,
+              timeoutMs: 4500,
+              maxTokens: 900
+            }),
+            new Promise(resolve => setTimeout(() => resolve(null), 6500))
+          ]);
+          if (aiRes && aiRes.content) {
+            let clean = String(aiRes.content).trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+            const s = clean.indexOf('{');
+            const e = clean.lastIndexOf('}');
+            if (s !== -1 && e > s) clean = clean.slice(s, e + 1);
+            const parsed = JSON.parse(clean);
+            if (parsed && (parsed.name || parsed.calories !== undefined)) {
+              foodResult = {
+                name: String(parsed.name || queryText || 'Analyzed Plate'),
+                detail: String(parsed.detail || `${parsed.portionGrams || 250}g visual estimate`),
+                portionGrams: Math.max(10, Math.round(Number(parsed.portionGrams) || Number(portionGrams) || 250)),
+                calories: Math.max(0, Math.round(Number(parsed.calories) || 0)),
+                protein: Math.max(0, Math.round(Number(parsed.protein) || 0)),
+                carbs: Math.max(0, Math.round(Number(parsed.carbs) || 0)),
+                fat: Math.max(0, Math.round(Number(parsed.fat) || 0)),
+                fiber: Math.max(0, Math.round(Number(parsed.fiber) || 0)),
+                ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients.map(String) : []
+              };
+              if (Array.isArray(parsed.increase) && parsed.increase.length) aiIncrease = parsed.increase;
+              if (Array.isArray(parsed.decrease) && parsed.decrease.length) aiDecrease = parsed.decrease;
+              providerUsed = aiRes.model || 'openrouter-vision';
+            }
+          }
+        } catch (aiErr) {
+          // Fall back gracefully to deterministic parser below
+        }
+      }
+
+      // 2. Manual values or deterministic food parser fallback
+      if (!foodResult) {
+        if (hasManualMacros) {
+          const parsedBase = nutritionAdvisor.parseFoodDescriptionToNutrition(queryText, portionGrams);
+          foodResult = {
+            name: queryText || parsedBase.name,
+            detail: `${Math.round(Number(portionGrams) || parsedBase.portionGrams)}g manual entry`,
+            portionGrams: Math.max(10, Math.round(Number(portionGrams) || parsedBase.portionGrams)),
+            calories: Math.max(0, Math.round(Number(calories) || 0)),
+            protein: Math.max(0, Math.round(Number(protein) || 0)),
+            carbs: Math.max(0, Math.round(Number(carbs) || 0)),
+            fat: Math.max(0, Math.round(Number(fat) || 0)),
+            fiber: parsedBase.fiber,
+            ingredients: parsedBase.ingredients
+          };
+        } else {
+          foodResult = nutritionAdvisor.parseFoodDescriptionToNutrition(
+            queryText || (image ? 'Mixed Rice with Chicken and Vegetables' : ''),
+            portionGrams
+          );
+        }
+      }
+
+      // 3. Always compute grounded Increase / Decrease portion advice against today's budget
+      const guidance = nutritionAdvisor.computeIncreaseDecreaseGuidance(foodResult, {
+        meal,
+        dailyTargets,
+        consumedToday,
+        fitnessGoal
+      });
+
+      // If Vision AI gave extra specific ingredient tips and deterministic list had fallback tips, merge cleanly
+      if (aiIncrease && aiIncrease.length > 0 && guidance.increase[0]?.item?.includes('Hydration')) {
+        guidance.increase = aiIncrease;
+      }
+      if (aiDecrease && aiDecrease.length > 0 && guidance.decrease[0]?.item === 'No Reduction Needed' && foodResult.calories > 450) {
+        guidance.decrease = aiDecrease;
+      }
+
+      return json(res, 200, {
+        ok: true,
+        provider: providerUsed,
+        food: foodResult,
+        guidance
+      });
+    } catch (e) {
+      return json(res, 500, { ok: false, error: 'Food analysis error: ' + e.message });
+    }
   },
 
   'POST /api/ai-plan': async (req, res) => {

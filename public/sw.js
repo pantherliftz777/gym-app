@@ -17,6 +17,7 @@ const STATIC_ASSETS = [
   '/features.js',
   '/shared/featureStatus.js',
   '/shared/betaAccess.js',
+  '/shared/nutritionAdvisor.js',
   '/images/fitfuel-ai-logo.svg',
   '/images/fitfuel-bot-round.png',
   '/images/fitfuel-coach-avatar.png',

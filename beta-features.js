@@ -29,7 +29,7 @@ const DEFAULT_FEATURES = [
     key: 'food-scanner',
     name: 'Food Photo Scan',
     description: 'AI visual plate and food photo recognition for automated macronutrient auditing and meal logging.',
-    access_level: 'beta_testers', // Safe default: accessible only to authorized beta testers and admins
+    access_level: 'all_users', // Live feature: open to all members
     views: [],
     category: 'Nutrition Vision'
   },
@@ -102,8 +102,8 @@ class BetaFeatureManager {
       }
     });
 
-    // Production pre-existing features must strictly remain all_users
-    ['body-analysis', 'gps-activity'].forEach(k => {
+    // Live production features must strictly remain all_users
+    ['body-analysis', 'gps-activity', 'food-scanner'].forEach(k => {
       const f = this.memoryFlags.get(k);
       if (f) f.access_level = 'all_users';
     });
@@ -153,8 +153,8 @@ class BetaFeatureManager {
             [key, feat.name, feat.description, feat.access_level, feat.updated_at || Date.now(), feat.updated_by || 'system']
           );
         } else {
-          // Keep database state as authoritative UNLESS it's a pre-existing production feature
-          const isProduction = ['body-analysis', 'gps-activity'].includes(key);
+          // Keep database state as authoritative UNLESS it's a live production feature
+          const isProduction = ['body-analysis', 'gps-activity', 'food-scanner'].includes(key);
           const accessLevel = isProduction ? 'all_users' : existing.access_level;
           if (isProduction && existing.access_level !== 'all_users') {
             await this.db.run('UPDATE feature_flags SET access_level = ?, updated_at = ? WHERE key = ?', ['all_users', Date.now(), key]);

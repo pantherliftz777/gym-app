@@ -4633,15 +4633,20 @@
   </div>
 </div>
 
-<!-- LOG FOOD MODAL -->
+<!-- LOG FOOD MODAL (MANUAL + SEARCH + AI PREDICT + QUANTITY ADVISOR) -->
 <div class="modal-backdrop" id="foodModal">
-  <div class="modal-card">
+  <div class="modal-card" style="max-width:560px;max-height:90vh;overflow-y:auto;">
     <div class="modal-head">
       <div>
-        <span class="section-kicker">ADD NUTRITION</span>
+        <span class="section-kicker">ADD NUTRITION &bull; MANUAL / AI</span>
         <h2>Log a food item</h2>
       </div>
-      <button class="close-btn" data-close>&times;</button>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="outline-button small" id="switchToPhotoScanBtn" style="border-color:#38bdf8;color:#0284c7;font-weight:700;padding:5px 10px;border-radius:8px;font-size:0.78rem;">
+          📷 Scan Pic Instead
+        </button>
+        <button class="close-btn" data-close>&times;</button>
+      </div>
     </div>
 
     <form id="foodLogForm" onsubmit="return false;">
@@ -4657,10 +4662,10 @@
         </label>
 
         <label class="full-field" style="position:relative;">
-          <span>Search or describe any food item</span>
-          <div style="display:flex;gap:8px;margin-top:4px;">
-            <input type="text" id="foodSearchInput" placeholder="e.g. White rice, Paneer butter masala, 2 Boiled eggs, Protein oats..." autocomplete="off">
-            <button type="button" class="solid-button small" id="aiPredictFoodBtn" style="white-space:nowrap;padding:0 14px;height:38px;background:#2563eb;" title="Use AI to estimate calories and macros">
+          <span>Food name / ingredients (Search DB, use AI Predict, or type manually)</span>
+          <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;">
+            <input type="text" id="foodSearchInput" placeholder="e.g. 2 Roti + Dal + Paneer, Grilled Chicken, or custom name..." autocomplete="off" style="flex:1;min-width:180px;">
+            <button type="button" class="solid-button small" id="aiPredictFoodBtn" style="white-space:nowrap;padding:0 14px;height:38px;background:#2563eb;" title="Use AI to calculate calories and macros">
               AI Predict
             </button>
             <button type="button" class="solid-button small" id="modalScanBarcodeBtn" style="white-space:nowrap;padding:0 12px;height:38px;background:#10b981;" title="Scan Barcode with camera or UPC">
@@ -4668,7 +4673,7 @@
               Barcode
             </button>
           </div>
-          <div id="foodSearchResults" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:90;background:#ffffff;border:1px solid #dce2d7;border-radius:10px;max-height:210px;overflow-y:auto;box-shadow:0 14px 35px rgba(25,40,28,0.18);margin-top:4px;padding:6px;">
+          <div id="foodSearchResults" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:90;background:var(--glass-surface,#ffffff);border:1px solid var(--glass-border,#dce2d7);border-radius:10px;max-height:210px;overflow-y:auto;box-shadow:0 14px 35px rgba(25,40,28,0.18);margin-top:4px;padding:6px;">
             <!-- Autocomplete matches -->
           </div>
         </label>
@@ -4676,33 +4681,42 @@
         <label>
           Portion (grams / ml)
           <div class="input-unit">
-            <input type="number" id="foodPortionInput" value="100">
+            <input type="number" id="foodPortionInput" value="100" min="1">
             <span>g</span>
           </div>
         </label>
 
         <label>
-          Calories (kcal)
-          <input type="number" id="foodCalInput" value="150" readonly style="background:#f1f5f9;">
+          Calories (kcal) <small style="color:var(--glass-text-secondary);font-weight:500;">(Manual editable)</small>
+          <input type="number" id="foodCalInput" value="150" min="0">
         </label>
 
         <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
           <label>
             Protein (g)
-            <input type="number" id="foodPInput" value="10" readonly style="background:#f1f5f9;">
+            <input type="number" id="foodPInput" value="10" min="0">
           </label>
           <label>
             Carbs (g)
-            <input type="number" id="foodCInput" value="15" readonly style="background:#f1f5f9;">
+            <input type="number" id="foodCInput" value="15" min="0">
           </label>
           <label>
             Fat (g)
-            <input type="number" id="foodFInput" value="4" readonly style="background:#f1f5f9;">
+            <input type="number" id="foodFInput" value="4" min="0">
           </label>
         </div>
       </div>
 
-      <div style="margin-top:20px;">
+      <div style="margin-top:14px;">
+        <button type="button" class="outline-button full" id="analyzeManualFoodAdviceBtn" style="width:100%;height:38px;border-color:#38bdf8;color:#0284c7;font-weight:700;">
+          🤖 Get AI Increase / Decrease Quantity Advice
+        </button>
+      </div>
+
+      <!-- AI Portion & Quantity Advice Panel (Manual Flow) -->
+      <div id="foodModalAdviceBox" style="display:none;margin-top:12px;"></div>
+
+      <div style="margin-top:16px;">
         <button type="button" class="solid-button full" id="confirmAddFoodBtn" style="width:100%;height:42px;">Add to Food Log</button>
       </div>
     </form>
@@ -5115,19 +5129,24 @@
 
 <!-- ============ MODAL: CAMERA / PHOTO FOOD RECOGNITION ============ -->
 <div class="modal-backdrop" id="cameraModal">
-  <div class="modal-card" style="max-width:480px;">
+  <div class="modal-card" style="max-width:560px;max-height:90vh;overflow-y:auto;">
     <div class="modal-head">
       <div>
-        <span class="section-kicker">AI FOOD SCANNER</span>
+        <span class="section-kicker">AI FOOD SCANNER &amp; PORTION ADVISOR</span>
         <h2>Scan Meal with Camera</h2>
       </div>
-      <button class="close-btn" data-close>&times;</button>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="outline-button small" id="switchToManualFoodBtn" style="border-color:#10b981;color:#10b981;font-weight:700;padding:5px 10px;border-radius:8px;font-size:0.78rem;">
+          ✏️ Manual Entry
+        </button>
+        <button class="close-btn" data-close>&times;</button>
+      </div>
     </div>
 
     <!-- Step 1: Capture / Upload -->
     <div id="camStep1">
       <p style="color:var(--glass-text-secondary);font-size:.88rem;margin-bottom:14px;">
-        Take a picture or upload a photo of your food plate. AI will analyze the dish and calculate calories and macros.
+        Click a picture or upload a food photo. AI calculates nutrients, lets you tweak details manually, and tells you what quantity to increase or decrease.
       </p>
 
       <div class="cam-dropzone" id="camDrop">
@@ -5150,9 +5169,16 @@
 
       <img id="camImagePreview" class="cam-preview-image" style="display:none;" alt="Meal photo preview">
 
-      <div style="margin-top:16px;">
+      <div style="margin-top:12px;">
+        <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--glass-text-primary);margin-bottom:4px;">
+          Optional meal details / items on plate (improves accuracy)
+        </label>
+        <input type="text" id="camFoodHintInput" placeholder="e.g. 2 roti, paneer bhurji, rice, dal..." style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--glass-border,#cbd5e1);font-size:0.86rem;">
+      </div>
+
+      <div style="margin-top:14px;">
         <button type="button" class="solid-button full" id="startCamAnalyzeBtn" style="display:none;width:100%;height:42px;background:#2563eb;">
-          Analyze Food with AI
+          Analyze Food Photo &amp; Calculate Nutrients
         </button>
       </div>
     </div>
@@ -5161,24 +5187,29 @@
     <div id="camStep2" style="display:none;text-align:center;padding:30px 10px;">
       <div style="color:#2563eb;animation:spin 1s linear infinite;display:flex;justify-content:center;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
       <b style="color:var(--glass-text-primary);font-size:1.05rem;display:block;margin-top:10px;" id="camAnalyzeStatusText">Detecting food visual...</b>
-      <p style="color:var(--glass-text-secondary);font-size:.85rem;margin-top:4px;">Estimating portion size and nutrient breakdown</p>
+      <p style="color:var(--glass-text-secondary);font-size:.85rem;margin-top:4px;">Estimating portion size, calculating nutrients &amp; generating Increase/Decrease suggestions</p>
     </div>
 
-    <!-- Step 3: Result & Confirm -->
+    <!-- Step 3: Result, Manual Adjustment & AI Quantity Advice -->
     <div id="camStep3" style="display:none;">
-      <div style="display:flex;align-items:center;gap:12px;padding:12px;background:#f5f8f3;border:1px solid #bfdbfe;border-radius:12px;margin-bottom:14px;">
-        <img id="camResultThumb" style="width:55px;height:55px;border-radius:10px;object-fit:cover;" alt="Food">
-        <div>
-          <b style="color:var(--glass-text-primary);font-size:1.05rem;" id="camResultName">Food Detected</b>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--glass-surface-subtle,#f5f8f3);border:1px solid var(--glass-border,#bfdbfe);border-radius:12px;margin-bottom:12px;">
+        <img id="camResultThumb" style="width:58px;height:58px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="Food">
+        <div style="flex:1;min-width:0;">
+          <b style="color:var(--glass-text-primary);font-size:1.02rem;display:block;" id="camResultName">Food Detected</b>
           <p style="color:var(--glass-text-secondary);font-size:.82rem;margin-top:2px;" id="camResultMacros">0 kcal &bull; 0g P &bull; 0g C &bull; 0g F</p>
+          <div id="camDetectedIngredientsList" style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;"></div>
         </div>
       </div>
 
-      <div class="modal-fields" style="display:grid;gap:11px;">
+      <div class="modal-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <label class="full-field" style="grid-column:1/-1;">
+          Dish Name (Manual Editable)
+          <input type="text" id="camResultNameInput" value="">
+        </label>
         <label>
           Portion (grams)
           <div class="input-unit">
-            <input type="number" id="camPortionGrams" value="250">
+            <input type="number" id="camPortionGrams" value="250" min="1">
             <span>g</span>
           </div>
         </label>
@@ -5191,11 +5222,38 @@
             <option value="Snack">Snack</option>
           </select>
         </label>
+        <div style="grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+          <label>
+            Calories
+            <input type="number" id="camCalInput" value="0" min="0">
+          </label>
+          <label>
+            Protein (g)
+            <input type="number" id="camPInput" value="0" min="0">
+          </label>
+          <label>
+            Carbs (g)
+            <input type="number" id="camCInput" value="0" min="0">
+          </label>
+          <label>
+            Fat (g)
+            <input type="number" id="camFInput" value="0" min="0">
+          </label>
+        </div>
       </div>
 
-      <div style="margin-top:18px;display:flex;gap:10px;">
+      <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+        <button type="button" class="outline-button small" id="camRefreshAdviceBtn" style="font-size:0.78rem;padding:5px 12px;border-color:#38bdf8;color:#0284c7;font-weight:700;">
+          ↻ Recalculate Increase / Decrease Advice
+        </button>
+      </div>
+
+      <!-- AI Quantity Advisor Box -->
+      <div id="camQuantityAdvisorBox" style="margin-top:10px;"></div>
+
+      <div style="margin-top:16px;display:flex;gap:10px;">
         <button type="button" class="outline-button" id="camRetakeBtn" style="flex:1;">Retake</button>
-        <button type="button" class="solid-button" id="camConfirmAddBtn" style="flex:2;">Add to Food Log </button>
+        <button type="button" class="solid-button" id="camConfirmAddBtn" style="flex:2;">Add to Food Log</button>
       </div>
     </div>
   </div>
@@ -6724,6 +6782,7 @@
 <script src="algo.js?v=8.1.0"></script>
 <script src="shared/featureStatus.js?v=8.1.0"></script>
 <script src="shared/betaAccess.js?v=8.1.0"></script>
+<script src="shared/nutritionAdvisor.js?v=9.1.0"></script>
 <script src="modules/exercise-equipment-engine.js?v=8.1.0"></script>
 <script src="modules/beta-manager.js?v=8.1.0"></script>
 <script src="fitfuel.js?v=8.1.0"></script>

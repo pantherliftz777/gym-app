@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Card } from '@/components/ui/Cards';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Inputs';
@@ -14,7 +14,38 @@ import {
   X,
   Utensils,
   Check,
+  Sparkles,
+  TrendingUp,
+  TrendingDown,
+  Upload,
 } from 'lucide-react';
+
+interface QuantitySuggestionItem {
+  item: string;
+  deltaLabel: string;
+  macroImpact?: string;
+  reason: string;
+}
+
+interface PortionGuidance {
+  verdict: string;
+  summary: string;
+  increase: QuantitySuggestionItem[];
+  decrease: QuantitySuggestionItem[];
+  optimizedFood: {
+    portionGrams: number;
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+  };
+  remainingAfterMeal?: {
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+  };
+}
 
 export interface FoodLogViewProps {
   state: StateData;
@@ -32,6 +63,21 @@ export const FoodLogView: React.FC<FoodLogViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [isBarcodeModalOpen, setIsBarcodeModalOpen] = useState(false);
   const [activeBarcodeFood, setActiveBarcodeFood] = useState<FoodItem | null>(null);
+
+  // Photo Scan & Manual Entry + AI Increase/Decrease Quantity Advisor states
+  const [isFoodAnalyzerOpen, setIsFoodAnalyzerOpen] = useState(false);
+  const [analyzerMode, setAnalyzerMode] = useState<'photo' | 'manual'>('photo');
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [foodHint, setFoodHint] = useState('');
+  const [draftName, setDraftName] = useState('');
+  const [draftGrams, setDraftGrams] = useState<number>(200);
+  const [draftCalories, setDraftCalories] = useState<number>(350);
+  const [draftProtein, setDraftProtein] = useState<number>(22);
+  const [draftCarbs, setDraftCarbs] = useState<number>(40);
+  const [draftFat, setDraftFat] = useState<number>(10);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [guidance, setGuidance] = useState<PortionGuidance | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Search auto-suggest filter
   const suggestions = searchQuery.trim()
@@ -97,6 +143,94 @@ export const FoodLogView: React.FC<FoodLogViewProps> = ({
     { key: 'prePostWorkout', label: 'Pre/Post-Workout' },
   ];
 
+  const handlePhotoSelect = (file?: File) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setPhotoPreview(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const runFoodAnalyzer = async (useManualValues: boolean) => {
+    setIsAnalyzing(true);
+    try {
+      const resp = await fetch('/api/nutrition/analyze-food', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          image: useManualValues ? null : photoPreview,
+          foodName: draftName || foodHint,
+          description: foodHint || draftName,
+          portionGrams: draftGrams,
+          calories: useManualValues ? draftCalories : null,
+          protein: useManualValues ? draftProtein : null,
+          carbs: useManualValues ? draftCarbs : null,
+          fat: useManualValues ? draftFat : null,
+          manualOverride: useManualValues,
+          meal: selectedSlot,
+          fitnessGoal: profile.goal,
+          dailyTargets: {
+            calories: profile.targetCalories,
+            protein: profile.macros.protein,
+            carbs: profile.macros.carbs,
+            fat: profile.macros.fat,
+          },
+          consumedToday: {
+            calories: totalCalories,
+            protein: totalProtein,
+            carbs: totalCarbs,
+            fat: totalFat,
+          },
+        }),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.food && !useManualValues) {
+          setDraftName(data.food.name || 'Analyzed Plate');
+          setDraftGrams(data.food.portionGrams || 200);
+          setDraftCalories(data.food.calories || 0);
+          setDraftProtein(data.food.protein || 0);
+          setDraftCarbs(data.food.carbs || 0);
+          setDraftFat(data.food.fat || 0);
+        }
+        if (data.guidance) {
+          setGuidance(data.guidance);
+        }
+      }
+    } catch (err) {
+      console.warn('Food analysis fallback:', err);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const applyOptimizedQuantities = () => {
+    if (!guidance?.optimizedFood) return;
+    const o = guidance.optimizedFood;
+    setDraftGrams(o.portionGrams);
+    setDraftCalories(o.calories);
+    setDraftProtein(o.protein);
+    setDraftCarbs(o.carbs);
+    setDraftFat(o.fat);
+  };
+
+  const handleLogAnalyzedFood = () => {
+    onAddMealItem(selectedSlot, {
+      name: draftName.trim() || foodHint.trim() || 'Analyzed Meal',
+      calories: Math.max(0, Math.round(Number(draftCalories) || 0)),
+      protein: Math.max(0, Math.round(Number(draftProtein) || 0)),
+      carbs: Math.max(0, Math.round(Number(draftCarbs) || 0)),
+      fat: Math.max(0, Math.round(Number(draftFat) || 0)),
+      grams: Math.max(10, Math.round(Number(draftGrams) || 150)),
+    });
+    setIsFoodAnalyzerOpen(false);
+    setGuidance(null);
+    setPhotoPreview(null);
+    setFoodHint('');
+    setDraftName('');
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in duration-normal">
       {/* Header */}
@@ -106,10 +240,36 @@ export const FoodLogView: React.FC<FoodLogViewProps> = ({
             Precision Nutrition & Food Log
           </h1>
           <p className="text-xs sm:text-sm text-text-muted mt-1">
-            Track daily macronutrients with barcode scan and scientific energy split.
+            Calculate nutrients from food photos or manual entry with AI increase/decrease guidance.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setAnalyzerMode('photo');
+              setGuidance(null);
+              setIsFoodAnalyzerOpen(true);
+            }}
+            className="text-xs border-accent text-accent"
+          >
+            <Camera className="w-4 h-4 mr-1.5" />
+            Scan Food Photo
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setAnalyzerMode('manual');
+              setGuidance(null);
+              setIsFoodAnalyzerOpen(true);
+            }}
+            className="text-xs"
+          >
+            <Plus className="w-4 h-4 mr-1.5" />
+            Manual + AI Advice
+          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -401,6 +561,157 @@ export const FoodLogView: React.FC<FoodLogViewProps> = ({
               className="w-full text-xs"
             >
               Log Recognized Food to {selectedSlot}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Photo Scan + Manual Entry + AI Increase/Decrease Quantity Modal */}
+      {isFoodAnalyzerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in">
+          <div className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto bg-surface border border-border rounded-2xl p-6 shadow-2xl space-y-4">
+            <button
+              onClick={() => setIsFoodAnalyzerOpen(false)}
+              className="absolute top-4 right-4 p-2 text-text-muted hover:text-text"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div>
+              <h3 className="font-display font-extrabold text-lg text-text flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-accent" />
+                Photo &amp; Manual Nutrient Calculator + AI Advisor
+              </h3>
+              <p className="text-xs text-text-muted mt-1">
+                Snap/upload a food pic or enter details manually, then get AI Increase / Decrease portion advice.
+              </p>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setAnalyzerMode('photo')}
+                className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border ${analyzerMode === 'photo' ? 'bg-accent text-on-accent border-accent' : 'bg-surface-card text-text-muted border-border'}`}
+              >
+                📷 Click / Upload Food Pic
+              </button>
+              <button
+                type="button"
+                onClick={() => setAnalyzerMode('manual')}
+                className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold border ${analyzerMode === 'manual' ? 'bg-accent text-on-accent border-accent' : 'bg-surface-card text-text-muted border-border'}`}
+              >
+                ✏️ Manual Nutrition Entry
+              </button>
+            </div>
+
+            {analyzerMode === 'photo' && (
+              <div className="space-y-3 p-4 rounded-xl bg-surface-card border border-border">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={e => handlePhotoSelect(e.target.files?.[0])}
+                />
+                {photoPreview ? (
+                  <img src={photoPreview} alt="Meal preview" className="w-full h-44 object-cover rounded-xl border border-border" />
+                ) : (
+                  <div className="h-32 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center text-xs text-text-muted">
+                    <Camera className="w-7 h-7 mb-1.5 opacity-60" />
+                    Take a picture or upload your plate photo
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()} className="flex-1 text-xs">
+                    <Upload className="w-4 h-4 mr-1.5" /> Choose / Click Photo
+                  </Button>
+                  <Button variant="primary" size="sm" disabled={isAnalyzing || (!photoPreview && !foodHint.trim())} onClick={() => runFoodAnalyzer(false)} className="flex-1 text-xs">
+                    {isAnalyzing ? 'Analyzing...' : 'Calculate Photo Nutrients'}
+                  </Button>
+                </div>
+                <input
+                  type="text"
+                  value={foodHint}
+                  onChange={e => setFoodHint(e.target.value)}
+                  placeholder="Optional dish note (e.g. 2 roti, paneer bhurji, rice)..."
+                  className="w-full px-3 py-2 rounded-lg bg-surface border border-border text-xs text-text"
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div className="col-span-2 sm:col-span-5">
+                <label className="text-[11px] font-bold text-text-muted block mb-1">Food Name</label>
+                <input
+                  type="text"
+                  value={draftName}
+                  onChange={e => setDraftName(e.target.value)}
+                  placeholder="e.g. Paneer Bhurji + 2 Roti"
+                  className="w-full px-3 py-2 rounded-lg bg-surface-card border border-border text-xs text-text"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-text-muted block mb-1">Portion (g)</label>
+                <input type="number" value={draftGrams} onChange={e => setDraftGrams(Number(e.target.value) || 0)} className="w-full px-2.5 py-2 rounded-lg bg-surface-card border border-border text-xs text-text" />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-text-muted block mb-1">Calories</label>
+                <input type="number" value={draftCalories} onChange={e => setDraftCalories(Number(e.target.value) || 0)} className="w-full px-2.5 py-2 rounded-lg bg-surface-card border border-border text-xs text-text" />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-text-muted block mb-1">Protein (g)</label>
+                <input type="number" value={draftProtein} onChange={e => setDraftProtein(Number(e.target.value) || 0)} className="w-full px-2.5 py-2 rounded-lg bg-surface-card border border-border text-xs text-text" />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-text-muted block mb-1">Carbs (g)</label>
+                <input type="number" value={draftCarbs} onChange={e => setDraftCarbs(Number(e.target.value) || 0)} className="w-full px-2.5 py-2 rounded-lg bg-surface-card border border-border text-xs text-text" />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-text-muted block mb-1">Fat (g)</label>
+                <input type="number" value={draftFat} onChange={e => setDraftFat(Number(e.target.value) || 0)} className="w-full px-2.5 py-2 rounded-lg bg-surface-card border border-border text-xs text-text" />
+              </div>
+            </div>
+
+            <Button variant="ghost" size="sm" disabled={isAnalyzing} onClick={() => runFoodAnalyzer(true)} className="w-full text-xs border-accent text-accent">
+              <Sparkles className="w-4 h-4 mr-1.5" />
+              {isAnalyzing ? 'Evaluating Portions...' : 'Get AI Increase / Decrease Quantity Suggestions'}
+            </Button>
+
+            {guidance && (
+              <div className="p-4 rounded-xl bg-surface-card border border-border space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-text">{guidance.summary}</span>
+                  <span className="px-2 py-0.5 rounded-full bg-accent/15 text-accent font-bold whitespace-nowrap">{guidance.verdict}</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 space-y-1.5">
+                    <div className="font-bold text-emerald-400 flex items-center gap-1"><TrendingUp className="w-3.5 h-3.5" /> Increase Quantity</div>
+                    {guidance.increase.map((inc, idx) => (
+                      <div key={idx}>
+                        <div className="font-semibold text-text">{inc.item} <span className="text-emerald-400">({inc.deltaLabel})</span></div>
+                        <div className="text-[11px] text-text-muted">{inc.reason}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 space-y-1.5">
+                    <div className="font-bold text-amber-400 flex items-center gap-1"><TrendingDown className="w-3.5 h-3.5" /> Decrease Quantity</div>
+                    {guidance.decrease.map((dec, idx) => (
+                      <div key={idx}>
+                        <div className="font-semibold text-text">{dec.item} <span className="text-amber-400">({dec.deltaLabel})</span></div>
+                        <div className="text-[11px] text-text-muted">{dec.reason}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <Button variant="ghost" size="sm" onClick={applyOptimizedQuantities} className="w-full text-xs border-emerald-500/50 text-emerald-400">
+                  Apply Suggested Quantities ({guidance.optimizedFood.calories} kcal · {guidance.optimizedFood.protein}g P)
+                </Button>
+              </div>
+            )}
+
+            <Button variant="primary" onClick={handleLogAnalyzedFood} className="w-full text-xs">
+              Log Food to {selectedSlot}
             </Button>
           </div>
         </div>

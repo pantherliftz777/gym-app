@@ -449,6 +449,45 @@ Return ONLY valid JSON matching this exact structure:
     }
   },
 
+  async analyzeFoodNutrition(payload = {}) {
+    const body = {
+      ...payload,
+      openRouterKey: this.getOpenRouterKey() || undefined
+    };
+    try {
+      const res = await this.req('POST', '/api/nutrition/analyze-food', body);
+      if (res && res.ok && res.food && res.guidance) {
+        return res;
+      }
+    } catch (e) {}
+
+    // Offline / local fallback using shared FitFuelNutritionAdvisor
+    const advisor = (typeof window !== 'undefined' && window.FitFuelNutritionAdvisor) ? window.FitFuelNutritionAdvisor : null;
+    if (advisor) {
+      const hasManual = payload.manualOverride || (payload.calories !== undefined && payload.calories !== null && !payload.image);
+      const food = hasManual
+        ? {
+            name: payload.foodName || payload.description || 'Manual Food Entry',
+            detail: `${payload.portionGrams || 150}g manual entry`,
+            portionGrams: Number(payload.portionGrams) || 150,
+            calories: Number(payload.calories) || 0,
+            protein: Number(payload.protein) || 0,
+            carbs: Number(payload.carbs) || 0,
+            fat: Number(payload.fat) || 0,
+            ingredients: [payload.foodName || payload.description || 'Custom food']
+          }
+        : advisor.parseFoodDescriptionToNutrition(payload.foodName || payload.description || (payload.image ? 'Mixed Rice with Chicken and Vegetables' : ''), payload.portionGrams);
+      const guidance = advisor.computeIncreaseDecreaseGuidance(food, {
+        meal: payload.meal,
+        dailyTargets: payload.dailyTargets,
+        consumedToday: payload.consumedToday,
+        fitnessGoal: payload.fitnessGoal
+      });
+      return { ok: true, provider: 'offline-nutrition-advisor', food, guidance };
+    }
+    throw new Error('Nutrition analyzer unavailable offline');
+  },
+
   async aiGeneratePlan(profileData) {
     try {
       const res = await this.req('POST', '/api/ai-plan', { profileData, ...profileData });
