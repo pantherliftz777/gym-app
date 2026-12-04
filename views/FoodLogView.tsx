@@ -147,7 +147,27 @@ export const FoodLogView: React.FC<FoodLogViewProps> = ({
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') setPhotoPreview(reader.result);
+      if (typeof reader.result !== 'string') return;
+      const img = new Image();
+      img.onload = () => {
+        const srcW = img.naturalWidth || img.width || 640;
+        const srcH = img.naturalHeight || img.height || 480;
+        const scale = Math.min(1, 900 / srcW);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(srcW * scale));
+        canvas.height = Math.max(1, Math.round(srcH * scale));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          setPhotoPreview(canvas.toDataURL('image/jpeg', 0.85));
+        } else {
+          setPhotoPreview(reader.result as string);
+        }
+      };
+      img.onerror = () => setPhotoPreview(reader.result as string);
+      img.src = reader.result;
     };
     reader.readAsDataURL(file);
   };
@@ -612,7 +632,10 @@ export const FoodLogView: React.FC<FoodLogViewProps> = ({
                   accept="image/*"
                   capture="environment"
                   className="hidden"
-                  onChange={e => handlePhotoSelect(e.target.files?.[0])}
+                  onChange={e => {
+                    handlePhotoSelect(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
                 />
                 {photoPreview ? (
                   <img src={photoPreview} alt="Meal preview" className="w-full h-44 object-cover rounded-xl border border-border" />

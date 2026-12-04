@@ -131,8 +131,20 @@ if (typeof addEventListener === 'undefined' && typeof setInterval === 'function'
 
 const readBody = req => new Promise((resolve, reject) => {
   let b = '';
-  req.on('data', c => { b += c; if (b.length > 8e6) req.destroy(); });
-  req.on('end', () => { try { resolve(b ? JSON.parse(b) : {}); } catch (e) { reject(e); } });
+  let tooLarge = false;
+  req.on('data', c => {
+    if (tooLarge) return;
+    b += c;
+    if (b.length > 16e6) {
+      tooLarge = true;
+      reject(new Error('Payload too large'));
+      req.destroy();
+    }
+  });
+  req.on('end', () => {
+    if (tooLarge) return;
+    try { resolve(b ? JSON.parse(b) : {}); } catch (e) { reject(e); }
+  });
   req.on('error', reject);
 });
 

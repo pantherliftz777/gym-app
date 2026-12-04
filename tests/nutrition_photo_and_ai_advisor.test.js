@@ -97,11 +97,19 @@ async function runTests() {
 
   const browser = await puppeteer.launch({
     headless: 'new',
-    args: ['--no-sandbox', '--disable-setuid-sandbox']
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--use-fake-ui-for-media-stream',
+      '--use-fake-device-for-media-stream'
+    ]
   });
+
+  const pageErrors = [];
 
   try {
     const page = await browser.newPage();
+    page.on('pageerror', err => pageErrors.push(err.message));
     await page.setViewport({ width: 1280, height: 900 });
     await page.goto(`${BASE_URL}/dashboard.html`, { waitUntil: 'domcontentloaded' });
     await new Promise(r => setTimeout(r, 900));
@@ -189,6 +197,55 @@ async function runTests() {
     const loggedAfterManual = await page.$eval('#foodLogMealsContainer', el => el.textContent);
     assert(loggedAfterManual.includes('Chole Bhature Manual'), 'Manually entered food logged successfully');
     console.log(`  [PASS] Manual food with optimized protein (${optPAfterClick}g) logged into Food Log`);
+
+    // 3d. Live WebRTC Universal Camera Capture Test (verifies no stack-overflow, no black image, clean upload)
+    await page.click('#openCameraBtn');
+    await new Promise(r => setTimeout(r, 300));
+    await page.click('#camClickTakeBtn');
+    await page.waitForFunction(() => {
+      const m = document.getElementById('universalCameraModal');
+      const v = document.getElementById('universalCameraVideo');
+      return m && m.classList.contains('open') && v && v.readyState >= 2 && v.videoWidth > 0;
+    }, { timeout: 8000 });
+    await new Promise(r => setTimeout(r, 250));
+    await page.click('#universalCameraSnapBtn');
+
+    await page.waitForFunction(() => {
+      const m = document.getElementById('universalCameraModal');
+      const pv = document.getElementById('camImagePreview');
+      const analyzeBtn = document.getElementById('startCamAnalyzeBtn');
+      return m && !m.classList.contains('open') && pv && pv.style.display === 'block' && pv.src.startsWith('data:image') && analyzeBtn && analyzeBtn.style.display === 'block';
+    }, { timeout: 6000 });
+
+    const brightness = await page.evaluate(() => new Promise(resolve => {
+      const img = document.getElementById('camImagePreview');
+      const cv = document.createElement('canvas');
+      cv.width = 40;
+      cv.height = 40;
+      const ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0, 40, 40);
+      const d = ctx.getImageData(0, 0, 40, 40).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+      resolve(sum / (40 * 40));
+    }));
+    assert(brightness > 5, `Captured webcam image must NOT be solid black (avg RGB sum=${brightness.toFixed(1)})`);
+    assert.strictEqual(pageErrors.length, 0, `Expected zero runtime page errors during camera capture, got: ${pageErrors.join('; ')}`);
+    console.log(`  [PASS] Live Universal Camera snap closed cleanly & captured non-black photo (avg RGB=${brightness.toFixed(1)})`);
+
+    // 3e. Verify Retake & Fallback Upload inside Universal Camera also work cleanly
+    await page.click('#camRetakeBtn');
+    await page.click('#camClickTakeBtn');
+    await new Promise(r => setTimeout(r, 300));
+    const altInput = await page.$('#universalCameraAltFileInput');
+    await altInput.uploadFile(tmpPngPath);
+    await page.waitForFunction(() => {
+      const m = document.getElementById('universalCameraModal');
+      const pv = document.getElementById('camImagePreview');
+      return m && !m.classList.contains('open') && pv && pv.style.display === 'block' && pv.src.startsWith('data:image');
+    }, { timeout: 6000 });
+    assert.strictEqual(pageErrors.length, 0, `Expected zero page errors after alt upload, got: ${pageErrors.join('; ')}`);
+    console.log('  [PASS] Universal Camera fallback upload & retake button work cleanly without errors');
 
     console.log('\n======================================================');
     console.log('✅ ALL NUTRITION PHOTO + MANUAL + AI ADVISOR TESTS PASSED (0 FAILURES)!');

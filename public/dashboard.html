@@ -5168,6 +5168,9 @@
       </div>
 
       <img id="camImagePreview" class="cam-preview-image" style="display:none;" alt="Meal photo preview">
+      <div style="display:flex;justify-content:flex-end;">
+        <button type="button" class="outline-button small" id="camRetakeBtn" style="display:none;margin-top:8px;font-size:0.78rem;padding:5px 12px;">Retake / Change Photo</button>
+      </div>
 
       <div style="margin-top:12px;">
         <label style="display:block;font-size:0.82rem;font-weight:700;color:var(--glass-text-primary);margin-bottom:4px;">
@@ -5925,7 +5928,7 @@
 </div>
 
 <!-- UNIVERSAL LIVE CAMERA VIEWFINDER MODAL -->
-<div class="modal-backdrop" id="universalCameraModal">
+<div class="modal-backdrop" id="universalCameraModal" style="z-index:260;">
   <div class="modal-card" style="max-width:560px;background:#0f172a;color:#ffffff;border:1px solid rgba(255,255,255,0.15);border-radius:20px;padding:20px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <div>

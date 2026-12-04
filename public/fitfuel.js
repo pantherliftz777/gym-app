@@ -1452,8 +1452,8 @@ function openModal(selector) {
 function closeModal(selector) {
   const m = typeof selector === 'string' ? $(selector) : selector;
   if (!m) return;
-  if ((m.id === 'universalCameraModal' || selector === '#universalCameraModal') && typeof closeUniversalCamera === 'function') {
-    closeUniversalCamera();
+  if ((m.id === 'universalCameraModal' || selector === '#universalCameraModal') && typeof stopUniversalCameraHardware === 'function') {
+    stopUniversalCameraHardware();
   }
   m.style.pointerEvents = 'none';
   if (M && M.animate) {
@@ -3184,21 +3184,49 @@ function renderNutritionQuantityGuidance(containerEl, guidance, onApply) {
   }
 }
 
-function compressImage(file, maxW, cb) {
+function compressImage(file, maxW, cb, onError) {
   const fr = new FileReader();
+  fr.onerror = () => {
+    toast('Could not read selected image file. Please try another photo.');
+    if (typeof onError === 'function') onError();
+  };
   fr.onload = () => {
     const img = new Image();
+    img.onerror = () => {
+      toast('Unsupported or corrupted image format. Please use JPG, PNG, or WebP.');
+      if (typeof onError === 'function') onError();
+    };
     img.onload = () => {
-      const scale = Math.min(1, maxW / img.width);
+      const srcW = img.naturalWidth || img.width || 640;
+      const srcH = img.naturalHeight || img.height || 480;
+      const scale = Math.min(1, maxW / srcW);
       const cv = document.createElement('canvas');
-      cv.width = Math.round(img.width * scale);
-      cv.height = Math.round(img.height * scale);
-      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      cb(cv.toDataURL('image/jpeg', 0.8));
+      cv.width = Math.max(1, Math.round(srcW * scale));
+      cv.height = Math.max(1, Math.round(srcH * scale));
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      cb(cv.toDataURL('image/jpeg', 0.84));
     };
     img.src = fr.result;
   };
   fr.readAsDataURL(file);
+}
+
+function setCamCapturedPhoto(dataUrl) {
+  if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image')) {
+    return toast('Captured image was invalid. Please try again.');
+  }
+  camPhotoData = dataUrl;
+  const pv = $('#camImagePreview');
+  if (pv) {
+    pv.src = dataUrl;
+    pv.style.display = 'block';
+  }
+  if ($('#camDrop')) $('#camDrop').style.display = 'none';
+  if ($('#camRetakeBtn')) $('#camRetakeBtn').style.display = 'inline-flex';
+  if ($('#startCamAnalyzeBtn')) $('#startCamAnalyzeBtn').style.display = 'block';
 }
 
 function openCameraScanner() {
@@ -3210,14 +3238,32 @@ function openCameraScanner() {
   if ($('#camStep1')) $('#camStep1').style.display = 'block';
   if ($('#camStep2')) $('#camStep2').style.display = 'none';
   if ($('#camStep3')) $('#camStep3').style.display = 'none';
-  if ($('#camImagePreview')) $('#camImagePreview').style.display = 'none';
+  if ($('#camImagePreview')) {
+    $('#camImagePreview').style.display = 'none';
+    $('#camImagePreview').removeAttribute('src');
+  }
   if ($('#camDrop')) $('#camDrop').style.display = 'block';
+  if ($('#camRetakeBtn')) $('#camRetakeBtn').style.display = 'none';
   if ($('#startCamAnalyzeBtn')) $('#startCamAnalyzeBtn').style.display = 'none';
   if ($('#camFileInput')) $('#camFileInput').value = '';
   if ($('#camFoodHintInput')) $('#camFoodHintInput').value = '';
   if ($('#camQuantityAdvisorBox')) $('#camQuantityAdvisorBox').innerHTML = '';
 
   openModal('#cameraModal');
+}
+
+if ($('#camRetakeBtn')) {
+  $('#camRetakeBtn').onclick = () => {
+    camPhotoData = null;
+    if ($('#camImagePreview')) {
+      $('#camImagePreview').style.display = 'none';
+      $('#camImagePreview').removeAttribute('src');
+    }
+    if ($('#camDrop')) $('#camDrop').style.display = 'block';
+    if ($('#camRetakeBtn')) $('#camRetakeBtn').style.display = 'none';
+    if ($('#startCamAnalyzeBtn')) $('#startCamAnalyzeBtn').style.display = 'none';
+    if ($('#camFileInput')) $('#camFileInput').value = '';
+  };
 }
 
 if ($('#switchToManualFoodBtn')) {
@@ -3234,16 +3280,9 @@ if ($('#switchToPhotoScanBtn')) {
 }
 
 function handleCamFile(file) {
-  if (!file || !file.type.startsWith('image/')) return toast('Please choose an image file (JPG, PNG, WebP)');
-  compressImage(file, 650, dataUrl => {
-    camPhotoData = dataUrl;
-    const pv = $('#camImagePreview');
-    if (pv) {
-      pv.src = dataUrl;
-      pv.style.display = 'block';
-    }
-    if ($('#camDrop')) $('#camDrop').style.display = 'none';
-    if ($('#startCamAnalyzeBtn')) $('#startCamAnalyzeBtn').style.display = 'block';
+  if (!file || (file.type && !file.type.startsWith('image/'))) return toast('Please choose an image file (JPG, PNG, WebP)');
+  compressImage(file, 800, dataUrl => {
+    setCamCapturedPhoto(dataUrl);
   });
 }
 
@@ -3253,15 +3292,11 @@ if ($('#camClickTakeBtn')) {
   $('#camClickTakeBtn').onclick = () => {
     if (typeof openUniversalCamera === 'function') {
       openUniversalCamera('Scan Meal with Camera', (dataUrl) => {
-        camPhotoData = dataUrl;
-        const pv = $('#camImagePreview');
-        if (pv) {
-          pv.src = dataUrl;
-          pv.style.display = 'block';
+        setCamCapturedPhoto(dataUrl);
+        const modalEl = $('#cameraModal');
+        if (modalEl && !modalEl.classList.contains('open')) {
+          openModal('#cameraModal');
         }
-        if ($('#camDrop')) $('#camDrop').style.display = 'none';
-        if ($('#startCamAnalyzeBtn')) $('#startCamAnalyzeBtn').style.display = 'block';
-        openModal('#cameraModal');
       });
     } else {
       const inp = $('#camFileInput');
@@ -3285,7 +3320,9 @@ if ($('#camClickUploadBtn')) {
 
 if ($('#camFileInput')) {
   $('#camFileInput').onchange = e => {
-    if (e.target.files && e.target.files[0]) handleCamFile(e.target.files[0]);
+    const file = e.target.files && e.target.files[0];
+    if (file) handleCamFile(file);
+    e.target.value = '';
   };
 }
 
@@ -9259,10 +9296,9 @@ if ($('#coachChatFileInput')) {
   $('#coachChatFileInput').onchange = (e) => {
     const file = e.target.files && e.target.files[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (ev) => setCoachAttachedImage(ev.target.result);
-      reader.readAsDataURL(file);
+      compressImage(file, 900, (dataUrl) => setCoachAttachedImage(dataUrl));
     }
+    e.target.value = '';
   };
 }
 if ($('#coachClearImageBtn')) {
@@ -10030,7 +10066,7 @@ async function openUniversalCamera(title, onPhotoCaptured) {
   }
 }
 
-function closeUniversalCamera() {
+function stopUniversalCameraHardware() {
   if (universalCameraCountdownTimer) {
     clearInterval(universalCameraCountdownTimer);
     universalCameraCountdownTimer = null;
@@ -10040,37 +10076,110 @@ function closeUniversalCamera() {
     universalCameraStream = null;
   }
   const video = $('#universalCameraVideo');
-  if (video) video.srcObject = null;
-  const modal = $('#universalCameraModal');
-  if (modal) closeModal(modal);
+  if (video) {
+    video.pause();
+    video.srcObject = null;
+  }
 }
 
-function snapUniversalCameraPhoto() {
+function closeUniversalCamera() {
+  stopUniversalCameraHardware();
+  const modal = $('#universalCameraModal');
+  if (modal && modal.classList.contains('open')) {
+    closeModal(modal);
+  }
+}
+
+function isCanvasFrameMostlyBlack(ctx, w, h) {
+  try {
+    const stepX = Math.max(1, Math.floor(w / 10));
+    const stepY = Math.max(1, Math.floor(h / 10));
+    const imgData = ctx.getImageData(0, 0, w, h).data;
+    let totalLum = 0;
+    let samples = 0;
+    for (let y = stepY; y < h; y += stepY) {
+      for (let x = stepX; x < w; x += stepX) {
+        const idx = (y * w + x) * 4;
+        totalLum += imgData[idx] + imgData[idx + 1] + imgData[idx + 2];
+        samples++;
+      }
+    }
+    return samples > 0 && (totalLum / samples) < 6;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function waitForVideoFrameReady(video, maxWaitMs = 1500) {
+  if (!video) return false;
+  if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) return true;
+  const start = Date.now();
+  while (Date.now() - start < maxWaitMs) {
+    await new Promise(r => requestAnimationFrame(r));
+    if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) return true;
+  }
+  return video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
+}
+
+async function snapUniversalCameraPhoto() {
   const video = $('#universalCameraVideo');
   const canvas = $('#universalCameraCanvas');
   if (!video || !canvas) return;
 
-  const w = video.videoWidth || 640;
-  const h = video.videoHeight || 480;
+  const hasLiveStream = Boolean(universalCameraStream && universalCameraStream.getVideoTracks().some(t => t.readyState === 'live'));
+  if (!hasLiveStream && !video.src) {
+    toast('Camera stream not active. Please retry camera or upload an image file.');
+    const fallback = $('#universalCameraFallback');
+    if (fallback) fallback.style.display = 'flex';
+    return;
+  }
+
+  const ready = await waitForVideoFrameReady(video, 1600);
+  if (!ready || !video.videoWidth || !video.videoHeight) {
+    toast('Camera frame is still initializing. Hold steady a second or use Upload File.');
+    return;
+  }
+
+  const w = video.videoWidth;
+  const h = video.videoHeight;
   canvas.width = w;
   canvas.height = h;
-
   const ctx = canvas.getContext('2d');
-  if (universalCameraFacing === 'user') {
-    ctx.translate(w, 0);
-    ctx.scale(-1, 1);
+
+  const drawCurrentFrame = () => {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    if (universalCameraFacing === 'user') {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, 0, 0, w, h);
+    ctx.restore();
+  };
+
+  drawCurrentFrame();
+
+  // Some webcams emit an initial black frame right after play(); wait up to 400ms for a lit frame
+  if (isCanvasFrameMostlyBlack(ctx, w, h)) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await new Promise(r => setTimeout(r, 90));
+      drawCurrentFrame();
+      if (!isCanvasFrameMostlyBlack(ctx, w, h)) break;
+    }
   }
-  ctx.drawImage(video, 0, 0, w, h);
 
   const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+  const cb = universalCameraCallback;
+  closeUniversalCamera();
 
-  if (typeof universalCameraCallback === 'function') {
-    universalCameraCallback(dataUrl);
+  if (typeof cb === 'function') {
+    cb(dataUrl);
   }
 
   soundFX.pop();
   toast('Photo captured successfully!');
-  closeUniversalCamera();
 }
 
 function startUniversalCameraCountdown(seconds = 3) {
@@ -10105,6 +10214,7 @@ if ($('#universalCameraSnapBtn')) $('#universalCameraSnapBtn').onclick = () => s
 if ($('#universalCameraTimerBtn')) $('#universalCameraTimerBtn').onclick = () => startUniversalCameraCountdown(3);
 if ($('#universalCameraFlipBtn')) {
   $('#universalCameraFlipBtn').onclick = async () => {
+    const prevFacing = universalCameraFacing;
     universalCameraFacing = (universalCameraFacing === 'user' ? 'environment' : 'user');
     updateCameraViewfinderMirroring();
     const video = $('#universalCameraVideo');
@@ -10114,6 +10224,8 @@ if ($('#universalCameraFlipBtn')) {
     }
     try {
       universalCameraStream = await requestUserCamera(universalCameraFacing);
+      const fallback = $('#universalCameraFallback');
+      if (fallback) fallback.style.display = 'none';
       if (video) {
         video.srcObject = universalCameraStream;
         video.muted = true;
@@ -10122,6 +10234,8 @@ if ($('#universalCameraFlipBtn')) {
       }
       toast(`Switched to ${universalCameraFacing === 'user' ? 'Front' : 'Rear'} camera`);
     } catch (e) {
+      universalCameraFacing = prevFacing;
+      updateCameraViewfinderMirroring();
       toast('Could not switch camera: ' + e.message);
     }
   };
@@ -10141,21 +10255,18 @@ if ($('#universalCameraAltFileInput')) {
   $('#universalCameraAltFileInput').onchange = (e) => {
     const file = e.target.files && e.target.files[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        if (typeof universalCameraCallback === 'function') {
-          universalCameraCallback(ev.target.result);
+      compressImage(file, 900, (dataUrl) => {
+        const cb = universalCameraCallback;
+        closeUniversalCamera();
+        if (typeof cb === 'function') {
+          cb(dataUrl);
         }
         soundFX.pop();
         toast('Photo loaded successfully!');
-        closeUniversalCamera();
-      };
-      reader.readAsDataURL(file);
+      });
     }
+    e.target.value = '';
   };
-}
-if ($('#universalCameraModal [data-close]')) {
-  $('#universalCameraModal [data-close]').addEventListener('click', () => closeUniversalCamera());
 }
 
 /* ==========================================================================
@@ -10928,10 +11039,9 @@ if ($('#loadSample4DPhotosBtn')) {
     fileInp.onchange = (e) => {
       const file = e.target.files && e.target.files[0];
       if (file) {
-        const reader = new FileReader();
-        reader.onload = (ev) => set4DDimensionImage(dim, ev.target.result);
-        reader.readAsDataURL(file);
+        compressImage(file, 900, (dataUrl) => set4DDimensionImage(dim, dataUrl));
       }
+      e.target.value = '';
     };
   }
 });
@@ -11848,7 +11958,6 @@ function bindBodyAnalysisEvents() {
         if (typeof openUniversalCamera === 'function') {
           openUniversalCamera(titleMap[slot] || 'Capture Photo', (dataUrl) => {
             setBodyPhotoSlot(slot, dataUrl);
-            closeUniversalCamera();
           });
         }
       };
@@ -11861,12 +11970,11 @@ function bindBodyAnalysisEvents() {
       fileInput.onchange = (e) => {
         const file = e.target.files && e.target.files[0];
         if (file) {
-          const reader = new FileReader();
-          reader.onload = (evt) => {
-            setBodyPhotoSlot(slot, evt.target.result);
-          };
-          reader.readAsDataURL(file);
+          compressImage(file, 900, (dataUrl) => {
+            setBodyPhotoSlot(slot, dataUrl);
+          });
         }
+        e.target.value = '';
       };
     }
 
