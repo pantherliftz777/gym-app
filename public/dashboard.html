@@ -39,8 +39,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Syne:wght@600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/dashboard-styles.css?v=9.0.0">
-  <link rel="stylesheet" href="/styles.css?v=9.0.0">
+  <link rel="stylesheet" href="/dashboard-styles.css?v=9.2.0">
+  <link rel="stylesheet" href="/styles.css?v=9.2.0">
   <link rel="preload" as="image" href="assets/hero-carousel/hero-01.png">
 </head>
 <body>
@@ -5935,7 +5935,7 @@
         <span style="font-size:0.7rem;letter-spacing:0.06em;color:#38bdf8;font-weight:800;text-transform:uppercase;">LIVE WEBCAM VIEW</span>
         <h3 id="universalCameraTitle" style="font-size:1.15rem;margin:2px 0 0;color:#ffffff;">Capture Photo</h3>
       </div>
-      <button class="close-btn" data-close style="color:#ffffff;">&times;</button>
+      <button type="button" id="universalCameraCloseBtn" class="close-btn" data-close style="color:#ffffff;position:relative;z-index:20;cursor:pointer;" aria-label="Close camera">&times;</button>
     </div>
 
     <!-- Live Viewfinder Box -->
@@ -6781,14 +6781,14 @@
 
 <script src="data.js?v=8.1.0"></script>
 <script src="motion.min.js?v=8.1.0"></script>
-<script src="api.js?v=8.1.0"></script>
+<script src="api.js?v=9.2.0"></script>
 <script src="algo.js?v=8.1.0"></script>
 <script src="shared/featureStatus.js?v=8.1.0"></script>
 <script src="shared/betaAccess.js?v=8.1.0"></script>
-<script src="shared/nutritionAdvisor.js?v=9.1.0"></script>
+<script src="shared/nutritionAdvisor.js?v=9.2.0"></script>
 <script src="modules/exercise-equipment-engine.js?v=8.1.0"></script>
 <script src="modules/beta-manager.js?v=8.1.0"></script>
-<script src="fitfuel.js?v=8.1.0"></script>
+<script src="fitfuel.js?v=9.2.0"></script>
 <script src="modules/gym-planner.js?v=8.1.0"></script>
 <script src="modules/pwa-sync.js?v=8.1.0"></script>
 <script src="modules/voice-coach.js?v=8.1.0"></script>

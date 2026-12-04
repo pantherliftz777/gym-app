@@ -247,6 +247,21 @@ async function runTests() {
     assert.strictEqual(pageErrors.length, 0, `Expected zero page errors after alt upload, got: ${pageErrors.join('; ')}`);
     console.log('  [PASS] Universal Camera fallback upload & retake button work cleanly without errors');
 
+    // 3f. Verify the X close button (#universalCameraCloseBtn) closes camera modal cleanly
+    await page.click('#camRetakeBtn');
+    await page.click('#camClickTakeBtn');
+    await page.waitForFunction(() => {
+      const m = document.getElementById('universalCameraModal');
+      return m && m.classList.contains('open');
+    }, { timeout: 6000 });
+    await page.click('#universalCameraCloseBtn');
+    await page.waitForFunction(() => {
+      const m = document.getElementById('universalCameraModal');
+      return m && !m.classList.contains('open');
+    }, { timeout: 4000 });
+    assert.strictEqual(pageErrors.length, 0, `Expected zero page errors after clicking X close btn, got: ${pageErrors.join('; ')}`);
+    console.log('  [PASS] Universal Camera X close button (#universalCameraCloseBtn) closes popup cleanly');
+
     console.log('\n======================================================');
     console.log('✅ ALL NUTRITION PHOTO + MANUAL + AI ADVISOR TESTS PASSED (0 FAILURES)!');
     console.log('======================================================\n');

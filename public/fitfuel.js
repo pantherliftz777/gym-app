@@ -1452,8 +1452,9 @@ function openModal(selector) {
 function closeModal(selector) {
   const m = typeof selector === 'string' ? $(selector) : selector;
   if (!m) return;
-  if ((m.id === 'universalCameraModal' || selector === '#universalCameraModal') && typeof stopUniversalCameraHardware === 'function') {
-    stopUniversalCameraHardware();
+  if ((m.id === 'universalCameraModal' || selector === '#universalCameraModal') && typeof closeUniversalCamera === 'function') {
+    closeUniversalCamera();
+    return;
   }
   m.style.pointerEvents = 'none';
   if (M && M.animate) {
@@ -10084,9 +10085,17 @@ function stopUniversalCameraHardware() {
 
 function closeUniversalCamera() {
   stopUniversalCameraHardware();
+  universalCameraCallback = null;
   const modal = $('#universalCameraModal');
-  if (modal && modal.classList.contains('open')) {
-    closeModal(modal);
+  if (modal) {
+    modal.classList.remove('open');
+    modal.style.pointerEvents = '';
+    modal.style.opacity = '';
+    const card = modal.querySelector('.modal-card');
+    if (card) {
+      card.style.opacity = '';
+      card.style.transform = '';
+    }
   }
 }
 
@@ -10210,6 +10219,13 @@ function startUniversalCameraCountdown(seconds = 3) {
 }
 
 // Universal Camera Viewfinder Listeners
+if ($('#universalCameraCloseBtn')) {
+  $('#universalCameraCloseBtn').onclick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    closeUniversalCamera();
+  };
+}
 if ($('#universalCameraSnapBtn')) $('#universalCameraSnapBtn').onclick = () => snapUniversalCameraPhoto();
 if ($('#universalCameraTimerBtn')) $('#universalCameraTimerBtn').onclick = () => startUniversalCameraCountdown(3);
 if ($('#universalCameraFlipBtn')) {

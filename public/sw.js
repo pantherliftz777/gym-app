@@ -60,6 +60,12 @@ self.addEventListener('activate', event => {
           return caches.delete(k);
         })
       );
+    }).then(() => caches.open(CACHE_NAME)).then(cache => {
+      return cache.keys().then(requests => Promise.all(
+        requests
+          .filter(r => r.url.includes('?v=8.') || r.url.includes('fitfuel.js') || r.url.includes('api.js'))
+          .map(r => cache.delete(r))
+      ));
     }).then(() => self.clients.claim())
   );
 });
@@ -109,7 +115,21 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // For scripts, stylesheets, and images: Network-first if query string has version (?v=) or cache fallback
+  // For versioned assets (?v=), always fetch network-first so hotfixes apply immediately
+  if (url.searchParams.has('v')) {
+    event.respondWith(
+      fetch(req).then(networkResponse => {
+        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
+          const resClone = networkResponse.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(req, resClone));
+        }
+        return networkResponse;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // For unversioned static assets: stale-while-revalidate
   event.respondWith(
     caches.match(req).then(cached => {
       const fetchPromise = fetch(req).then(networkResponse => {
@@ -119,11 +139,6 @@ self.addEventListener('fetch', event => {
         }
         return networkResponse;
       }).catch(() => cached);
-
-      // If URL contains version string, prefer network to avoid stale caches
-      if (url.searchParams.has('v')) {
-        return fetchPromise.catch(() => cached);
-      }
 
       return cached || fetchPromise;
     })
