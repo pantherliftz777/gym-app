@@ -259,12 +259,15 @@ const FF = {
     const q = demo ? '?demo=1' : '';
     return await this.req('POST', '/api/admin/beta-testers/action' + q, { id, action });
   },
-  async betaFeedback(featureId, feedbackType, comment, rating = 5) {
+  async betaFeedback(featureId, feedbackType, comment, rating = 5, pros = '', cons = '') {
     return await this.req('POST', '/api/beta/feedback', {
       feature_key: featureId,
+      featureId: featureId,
       feedback_type: feedbackType,
       comment: comment,
-      rating: rating
+      rating: rating,
+      pros: pros,
+      cons: cons
     });
   },
 

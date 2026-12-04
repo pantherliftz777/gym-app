@@ -1263,9 +1263,15 @@
               <span id="closedBetaGlobalStatusBadge" style="padding:4px 10px;border-radius:99px;background:rgba(56,189,248,0.15);color:#38bdf8;font-size:0.75rem;font-weight:800;border:1px solid rgba(56,189,248,0.3);">
                 20 Slots / Cohort
               </span>
-              <button type="button" class="solid-button small" id="closedBetaAdminShortcutBtn" onclick="if(typeof switchView==='function'){window.isBetaDemoAdminMode=true;switchView('admin');setTimeout(()=>$('#adminTabBetaTesters')?.click(),100);}" style="background:#2563eb;color:#fff;font-weight:800;font-size:0.75rem;padding:5px 12px;border-radius:8px;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-2px;margin-right:4px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Admin Approvals
+              <button type="button" class="solid-button small floating-beta-feedback-btn" id="closedBetaShareFeedbackBtn" data-feature-id="general" onclick="if(typeof openBetaFeedbackModal==='function')openBetaFeedbackModal('general');" style="background:#f59e0b;color:#09090b;font-weight:800;font-size:0.75rem;padding:5px 12px;border-radius:8px;display:inline-flex;align-items:center;gap:4px;">
+                💬 Share Beta Feedback
               </button>
+              <button type="button" class="solid-button small" id="closedBetaAdminShortcutBtn" onclick="if(typeof switchView==='function'){window.isBetaDemoAdminMode=true;switchView('admin');setTimeout(()=>$('#adminTabBetaTesters')?.click(),100);}" style="background:#2563eb;color:#fff;font-weight:800;font-size:0.75rem;padding:5px 12px;border-radius:8px;">
+                🛡️ Admin Quick View
+              </button>
+              <a href="/app/admin/beta-approvals" class="solid-button small" id="closedBetaAdminApprovalsLink" style="background:#a855f7;color:#fff;font-weight:800;font-size:0.75rem;padding:5px 12px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+                ⚙️ Approvals Dashboard ↗
+              </a>
             </div>
           </div>
 
@@ -2545,13 +2551,17 @@
       <!-- ================= Starting Load Calculator (1RM-free) ================= -->
       <section class="view" id="view-starting-load">
         <nav class="hub-subnav-bar" aria-label="Training Navigation">
+          <button type="button" class="hub-subnav-btn" data-hubview="exercise-library" onclick="switchView('exercise-library')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></svg>
+            <span>Workouts</span>
+          </button>
           <button type="button" class="hub-subnav-btn" data-hubview="challenge" onclick="switchView('challenge')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
             <span>Challenges</span>
           </button>
-          <button type="button" class="hub-subnav-btn" data-hubview="exercise-library" onclick="switchView('exercise-library')">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></svg>
-            <span>Workouts</span>
+          <button type="button" class="hub-subnav-btn" data-hubview="gym-planner" onclick="switchView('gym-planner')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg>
+            <span>Gym Planner</span>
           </button>
           <button type="button" class="hub-subnav-btn" data-hubview="starting-load" onclick="switchView('starting-load')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
@@ -2617,13 +2627,17 @@
       <!-- ================= VIEW 4: EXERCISE LIBRARY ================= -->
       <section class="view" id="view-exercise-library">
         <nav class="hub-subnav-bar" aria-label="Training Navigation">
+          <button type="button" class="hub-subnav-btn" data-hubview="exercise-library" onclick="switchView('exercise-library')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></svg>
+            <span>Workouts</span>
+          </button>
           <button type="button" class="hub-subnav-btn" data-hubview="challenge" onclick="switchView('challenge')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
             <span>Challenges</span>
           </button>
-          <button type="button" class="hub-subnav-btn" data-hubview="exercise-library" onclick="switchView('exercise-library')">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></svg>
-            <span>Workouts</span>
+          <button type="button" class="hub-subnav-btn" data-hubview="gym-planner" onclick="switchView('gym-planner')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg>
+            <span>Gym Planner</span>
           </button>
           <button type="button" class="hub-subnav-btn" data-hubview="starting-load" onclick="switchView('starting-load')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
@@ -2978,13 +2992,17 @@
       <!-- ================= VIEW 7: CHALLENGE ================= -->
       <section class="view" id="view-challenge">
         <nav class="hub-subnav-bar" aria-label="Training Navigation">
+          <button type="button" class="hub-subnav-btn" data-hubview="exercise-library" onclick="switchView('exercise-library')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></svg>
+            <span>Workouts</span>
+          </button>
           <button type="button" class="hub-subnav-btn" data-hubview="challenge" onclick="switchView('challenge')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
             <span>Challenges</span>
           </button>
-          <button type="button" class="hub-subnav-btn" data-hubview="exercise-library" onclick="switchView('exercise-library')">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></svg>
-            <span>Workouts</span>
+          <button type="button" class="hub-subnav-btn" data-hubview="gym-planner" onclick="switchView('gym-planner')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg>
+            <span>Gym Planner</span>
           </button>
           <button type="button" class="hub-subnav-btn" data-hubview="starting-load" onclick="switchView('starting-load')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
@@ -3007,6 +3025,39 @@
         <!-- Dynamic Challenge Dashboard Container -->
         <div id="challengeViewContainer">
           <!-- Populated dynamically by renderChallengeView() -->
+        </div>
+      </section>
+
+      <!-- ================= VIEW: DAILY GYM PLANNER ================= -->
+      <section class="view" id="view-gym-planner">
+        <nav class="hub-subnav-bar" aria-label="Training Navigation">
+          <button type="button" class="hub-subnav-btn" data-hubview="exercise-library" onclick="switchView('exercise-library')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></svg>
+            <span>Workouts</span>
+          </button>
+          <button type="button" class="hub-subnav-btn" data-hubview="challenge" onclick="switchView('challenge')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+            <span>Challenges</span>
+          </button>
+          <button type="button" class="hub-subnav-btn" data-hubview="gym-planner" onclick="switchView('gym-planner')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><path d="m9 16 2 2 4-4"></path></svg>
+            <span>Gym Planner</span>
+          </button>
+          <button type="button" class="hub-subnav-btn" data-hubview="starting-load" onclick="switchView('starting-load')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            <span>Starting Weight</span>
+          </button>
+        </nav>
+        <div class="view-intro" style="text-align:center;max-width:760px;margin:0 auto 24px;">
+          <div>
+            <span class="section-kicker">TRAINING &bull; 1-DAY HYPERTROPHY ARCHITECT</span>
+            <h2>Daily Gym Planner</h2>
+            <p>Target custom muscle groups, set your exact exercise volume, and track completed sets in real time with physiological MET calorie calculation.</p>
+          </div>
+        </div>
+
+        <div id="gymPlannerContainer" class="gp-root-container">
+          <!-- Dynamically populated by renderGymPlannerView() -->
         </div>
       </section>
 
@@ -3110,6 +3161,9 @@
           </button>
           <button type="button" class="outline-button small" id="adminTabBetaTesters" style="border-radius:999px;padding:7px 18px;font-weight:700;border-color:#10b981;color:#10b981;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="vertical-align:-2px;margin-right:4px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Beta Testers &amp; Approvals
+          </button>
+          <button type="button" class="outline-button small" id="adminTabBetaFeedback" style="border-radius:999px;padding:7px 18px;font-weight:700;border-color:#f59e0b;color:#f59e0b;">
+            💬 Tester Feedback &amp; Reviews (Pros/Cons)
           </button>
         </div>
 
@@ -3268,6 +3322,24 @@
           <!-- Applicants Grid / Table -->
           <div id="adminBetaApplicantsCardsGrid" style="display:flex;flex-direction:column;gap:12px;">
             <!-- Rendered dynamically by loadAndRenderAdminBetaTesters() -->
+          </div>
+        </div>
+
+        <!-- SECTION 5: TESTER FEEDBACK & REVIEWS (PROS/CONS) -->
+        <div id="adminBetaFeedbackViewPane" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span class="section-kicker" style="color:#f59e0b;font-size:0.75rem;margin:0;">STRUCTURED TELEMETRY &amp; REVIEWS</span>
+              <h3 style="margin:0;font-size:1.15rem;font-weight:800;color:var(--glass-text-primary);">Tester Feedback &amp; Reviews (Pros/Cons)</h3>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="solid-button small" id="adminBetaFeedbackRefreshBtn" style="background:#f59e0b;color:#09090b;font-weight:800;padding:6px 14px;border-radius:8px;">
+                ↻ Refresh Feedback
+              </button>
+            </div>
+          </div>
+          <div id="adminBetaFeedbackCardsGrid" style="display:flex;flex-direction:column;gap:12px;">
+            <!-- Rendered dynamically by loadAndRenderAdminBetaFeedback() -->
           </div>
         </div>
       </section>
@@ -3478,6 +3550,13 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- Floating Feedback Button for Trainer Chat -->
+        <div class="floating-beta-feedback-wrap" style="position:fixed;bottom:24px;right:24px;z-index:99;">
+          <button type="button" class="floating-beta-feedback-btn" id="betaFeedbackFloatBtn_trainerChat" data-feature-id="trainerChat" style="background:#f59e0b;color:#09090b;font-weight:800;padding:10px 18px;border-radius:999px;border:none;box-shadow:0 6px 20px rgba(245,158,11,0.45);cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:0.88rem;transition:all 0.2s;">
+            💬 Share Beta Feedback
+          </button>
         </div>
       </section>
 
@@ -4386,41 +4465,119 @@
   </div>
 </div>
 
-<!-- CLOSED BETA BUG REPORT & FEEDBACK MODAL -->
+<!-- CLOSED BETA TESTER FEEDBACK & REVIEWS MODAL -->
 <div class="modal-backdrop" id="betaFeedbackModal" style="display:none;">
-  <div class="modal-card" style="max-width:500px;border-radius:18px;background:var(--bg-card, #1c1c1f);border:1px solid var(--glass-border);color:var(--text-main, #f4f4f5);box-shadow:0 20px 40px rgba(0,0,0,0.5);">
+  <div class="modal-card" style="max-width:540px;border-radius:18px;background:var(--bg-card, #1c1c1f);border:1px solid var(--glass-border);color:var(--text-main, #f4f4f5);box-shadow:0 20px 40px rgba(0,0,0,0.5);">
     <div class="modal-head" style="border-bottom:1px solid var(--glass-border);padding-bottom:14px;">
       <div>
         <span class="section-kicker" style="color:#f59e0b;font-size:0.75rem;">VIP BETA TESTER TELEMETRY</span>
-        <h2 style="font-size:1.35rem;font-weight:800;margin:4px 0 0;color:var(--glass-text-primary);">Report Beta Bug / Feedback</h2>
+        <h2 style="font-size:1.35rem;font-weight:800;margin:4px 0 0;color:var(--glass-text-primary);">Tester Feedback &amp; Review</h2>
       </div>
       <button class="close-btn" id="betaFeedbackModalCloseBtn" type="button">&times;</button>
     </div>
 
     <form id="betaFeedbackForm" onsubmit="return false;" style="margin-top:16px;">
       <input type="hidden" id="betaFeedbackFeatureId" value="" />
+      <input type="hidden" id="betaFeedbackRating" value="5" />
 
       <div class="modal-fields" style="display:grid;gap:14px;">
+        <!-- Feature Selection -->
         <label class="full-field" style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;font-weight:700;">
-          Feedback Category
-          <select id="betaFeedbackTypeSelect" style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;">
-            <option value="bug">Visual Glitch or Crash Bug</option>
-            <option value="accuracy">Sensor / Model Accuracy Issue</option>
-            <option value="feature">Feature Suggestion or Improvement</option>
-            <option value="performance">Performance / Latency Feedback</option>
+          Feature Under Review
+          <select id="betaFeedbackFeatureSelect" style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;">
+            <optgroup label="🧪 Beta Features">
+              <option value="formCorrectionAi">👁️ AI Camera Form Checker (Beta)</option>
+              <option value="trainerChat">💬 Coach 1-on-1 Messaging (Beta)</option>
+              <option value="voiceRecipeStudio">🎙️ Voice-Dictated Recipe Studio (Beta)</option>
+              <option value="barcodeScanner">📷 Product Barcode Scanner &amp; Vault (Beta)</option>
+            </optgroup>
+            <optgroup label="⏳ Upcoming Features (Sandboxes)">
+              <option value="wearableSync">⌚ Apple Watch BLE Sync (Upcoming)</option>
+              <option value="mealPlanAi">🍲 AI Grocery &amp; Meal Prep (Upcoming)</option>
+              <option value="bodyScan3D">🧬 3D Body Composition Mesh (Upcoming)</option>
+              <option value="gymCrowdMeter">📊 Live Gym Occupancy Meter (Upcoming)</option>
+            </optgroup>
+            <optgroup label="✅ Live Features">
+              <option value="workoutTracking">🏋️‍♂️ Live Workout Tracker &amp; Logging</option>
+              <option value="exerciseLibrary">📖 Exercise Library &amp; Movement Guides</option>
+              <option value="startingLoad">🧮 Starting Load &amp; 1RM Calculator</option>
+              <option value="gymChallenges">🏆 Gym Challenges &amp; Streaks</option>
+              <option value="foodLogging">🍎 Daily Nutrition &amp; Calorie Tracking</option>
+              <option value="macroCalculator">🥗 Macro &amp; Calorie Engine</option>
+              <option value="customFoods">🥑 Custom Foods &amp; Recipe Database</option>
+              <option value="aiCoach">🤖 FitFuel AI Coach &amp; Assistant</option>
+              <option value="progressTracking">📈 Body Metrics &amp; Progress Tracker</option>
+              <option value="bodyAnalysis">📐 3D Anthropometric Body Scan</option>
+              <option value="gpsActivity">🗺️ GPS Outdoor Run &amp; Walk Tracker</option>
+              <option value="memberPlans">💳 Gym Membership &amp; Access Passes</option>
+              <option value="attendanceTracking">📋 Turnstile &amp; Class Check-In Log</option>
+              <option value="qrEntry">📱 Contactless QR Turnstile Pass</option>
+              <option value="classBooking">📅 Group Fitness Class Booking</option>
+              <option value="adminPortal">🛡️ Gym Admin &amp; Staff Console</option>
+              <option value="gymPlanner">🗓️ Daily Gym Workout Planner</option>
+              <option value="socialStoryCard">📸 Milestone &amp; Story Card Generator</option>
+              <option value="pwaOfflineSync">📶 Offline-First Sync Engine</option>
+              <option value="hydrationTracker">💧 Intelligent Hydration &amp; Electrolytes</option>
+              <option value="audioRestTimer">⏱️ Audio Cues &amp; Rest Interval Timer</option>
+              <option value="equipmentEngine">⚙️ Equipment Alternative Engine</option>
+              <option value="rateLimitingSecurity">🔒 Security Audit &amp; Rate Limiting</option>
+              <option value="foodScannerAi">🔍 AI Nutrition Visual Recognition</option>
+              <option value="voiceCoach">🗣️ Interactive Audio Voice Trainer</option>
+            </optgroup>
+            <optgroup label="⚡ Platform">
+              <option value="general">⚡ General FitFuel Platform Experience</option>
+            </optgroup>
           </select>
         </label>
 
+        <!-- 1-5 Star Rating Picker -->
+        <div>
+          <label style="display:block;font-size:0.84rem;font-weight:700;margin-bottom:6px;">
+            Overall Tester Rating: <span id="betaFeedbackRatingLabel" style="color:#f59e0b;font-weight:800;">5 / 5 (Excellent)</span>
+          </label>
+          <div id="betaFeedbackStarPicker" style="display:flex;gap:6px;font-size:1.6rem;cursor:pointer;" aria-label="1 to 5 Star Rating">
+            <span class="star-btn" data-star="1" style="color:#f59e0b;transition:transform 0.15s;">★</span>
+            <span class="star-btn" data-star="2" style="color:#f59e0b;transition:transform 0.15s;">★</span>
+            <span class="star-btn" data-star="3" style="color:#f59e0b;transition:transform 0.15s;">★</span>
+            <span class="star-btn" data-star="4" style="color:#f59e0b;transition:transform 0.15s;">★</span>
+            <span class="star-btn" data-star="5" style="color:#f59e0b;transition:transform 0.15s;">★</span>
+          </div>
+        </div>
+
+        <!-- Feedback Category -->
         <label class="full-field" style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;font-weight:700;">
-          Detailed Description
-          <textarea id="betaFeedbackDescInput" rows="4" placeholder="Describe the behavior you observed or any suggestions..." required style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;resize:vertical;"></textarea>
+          Review Type
+          <select id="betaFeedbackTypeSelect" style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;">
+            <option value="review">⭐ Feature Review &amp; Evaluation</option>
+            <option value="accuracy">🎯 Sensor / Model Biometric Accuracy</option>
+            <option value="feature">💡 Enhancement / Suggestion</option>
+            <option value="bug">🐛 Visual Glitch or Technical Bug</option>
+          </select>
+        </label>
+
+        <!-- Pros -->
+        <label class="full-field" style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;font-weight:700;">
+          <span style="color:#10b981;">✅ What worked well? (Pros / Highlights)</span>
+          <textarea id="betaFeedbackProsInput" rows="2" placeholder="Highlight what you liked, responsiveness, bar tracking accuracy, etc..." style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;resize:vertical;"></textarea>
+        </label>
+
+        <!-- Cons / Improvements -->
+        <label class="full-field" style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;font-weight:700;">
+          <span style="color:#f59e0b;">⚠️ What needs improvement? (Cons / Friction Points)</span>
+          <textarea id="betaFeedbackConsInput" rows="2" placeholder="Note down any glitches, camera angle issues, or missing features..." style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;resize:vertical;"></textarea>
+        </label>
+
+        <!-- Additional Notes & Telemetry Description -->
+        <label class="full-field" style="display:flex;flex-direction:column;gap:6px;font-size:0.84rem;font-weight:700;">
+          <span>Detailed Notes &amp; Observations</span>
+          <textarea id="betaFeedbackDescInput" rows="2" placeholder="Describe the behavior you observed or any suggestions..." style="padding:10px 14px;border-radius:10px;background:var(--glass-surface-subtle);border:1px solid var(--glass-border);color:inherit;font-size:0.88rem;resize:vertical;"></textarea>
         </label>
       </div>
 
       <div style="margin-top:20px;display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="outline-button" id="betaFeedbackCancelBtn" style="padding:10px 18px;border-radius:10px;">Cancel</button>
         <button type="button" class="solid-button" id="betaFeedbackSubmitBtn" style="background:#f59e0b;color:#09090b;font-weight:800;padding:10px 22px;border-radius:10px;">
-          Send Feedback <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-left:4px;"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+          Submit Tester Review 📨
         </button>
       </div>
     </form>
@@ -4876,7 +5033,10 @@
         <span class="section-kicker">CUSTOM MEAL BUILDER</span>
         <h2>Build Your Custom Dish from Ingredients</h2>
       </div>
-      <button class="close-btn" data-close>&times;</button>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="floating-beta-feedback-btn outline-button small" id="betaFeedbackFloatBtn_voiceRecipeStudio" data-feature-id="voiceRecipeStudio" style="border-color:#f59e0b;color:#f59e0b;font-weight:700;font-size:0.75rem;padding:4px 10px;border-radius:8px;">💬 Share Beta Feedback</button>
+        <button class="close-btn" data-close>&times;</button>
+      </div>
     </div>
 
     <form id="recipeBuilderForm" onsubmit="return false;">
@@ -6426,7 +6586,10 @@
         <h2>Barcode Scanner</h2>
         <p style="margin:2px 0 0;font-size:0.84rem;color:var(--glass-text-secondary);">Point camera at packaging or enter numeric UPC code.</p>
       </div>
-      <button class="close-btn" id="closeBarcodeModalBtn">&times;</button>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="floating-beta-feedback-btn outline-button small" id="betaFeedbackFloatBtn_barcodeScanner" data-feature-id="barcodeScanner" style="border-color:#f59e0b;color:#f59e0b;font-weight:700;font-size:0.75rem;padding:4px 10px;border-radius:8px;">💬 Share Beta Feedback</button>
+        <button class="close-btn" id="closeBarcodeModalBtn">&times;</button>
+      </div>
     </div>
 
     <div style="margin-top:16px;">
@@ -6509,6 +6672,46 @@
 </div>
 
 
+<!-- DAILY GYM PLANNER CELEBRATION MODAL -->
+<div class="modal-backdrop" id="gpCelebrationModal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="gpCelebrationTitle">
+  <div class="modal-card gp-celebration-card">
+    <div class="gp-celebration-badge">🎉</div>
+    <h2 id="gpCelebrationTitle" class="gp-celebration-title">Workout Complete!</h2>
+    <p class="gp-celebration-subtitle">Great job crushing today's session. Here is your workout breakdown:</p>
+
+    <div class="gp-metrics-summary-grid">
+      <div class="gp-metric-card">
+        <span class="gp-metric-icon">⏱️</span>
+        <div class="gp-metric-val" id="gpSummaryTotalTime">0m 00s</div>
+        <div class="gp-metric-lbl">Total Time</div>
+        <div class="gp-metric-sub">45s work + 75s rest</div>
+      </div>
+      <div class="gp-metric-card">
+        <span class="gp-metric-icon">🔥</span>
+        <div class="gp-metric-val" id="gpSummaryCalories">0 kcal</div>
+        <div class="gp-metric-lbl">Calorie Burn</div>
+        <div class="gp-metric-sub">Physiological MET formula</div>
+      </div>
+      <div class="gp-metric-card">
+        <span class="gp-metric-icon">🔢</span>
+        <div class="gp-metric-val" id="gpSummaryReps">0</div>
+        <div class="gp-metric-lbl">Total Reps</div>
+        <div class="gp-metric-sub" id="gpSummarySets">0 sets completed</div>
+      </div>
+    </div>
+
+    <div id="gpCompletedExercisesList" class="gp-completed-exercises-list">
+      <!-- Exercise summary chips -->
+    </div>
+
+    <div class="gp-modal-footer">
+      <button type="button" class="solid-button full" id="gpDismissCelebrationBtn">
+        Finish &amp; Save Session
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- TOAST -->
 <div class="toast-notice" id="toastNotice" title="Click to dismiss">
   <span id="toastMsg">Action completed</span>
@@ -6524,12 +6727,38 @@
 <script src="modules/exercise-equipment-engine.js?v=8.1.0"></script>
 <script src="modules/beta-manager.js?v=8.1.0"></script>
 <script src="fitfuel.js?v=8.1.0"></script>
+<script src="modules/gym-planner.js?v=8.1.0"></script>
 <script src="modules/pwa-sync.js?v=8.1.0"></script>
 <script src="modules/voice-coach.js?v=8.1.0"></script>
 <script src="modules/social-card.js?v=8.1.0"></script>
+<script src="modules/jspdf.umd.min.js"></script>
+<script src="modules/qrcode.min.js"></script>
+<script src="modules/recipe-studio.js?v=8.1.0"></script>
 <script src="modules/barcode-scanner.js?v=8.1.0"></script>
 <script src="modules/mediapipe-posture.js?v=8.1.0"></script>
 <script src="modules/hero-carousel.js?v=8.1.0"></script>
+<script src="modules/persona-switcher.js?v=8.1.0"></script>
 <script src="modules/landing-controller.js?v=8.2.0"></script>
+
+<!-- Localhost Persona Switcher Toolbar -->
+<aside id="localhostPersonaToolbar" class="persona-toolbar" aria-label="Localhost Persona Switcher Toolbar" style="position:fixed;bottom:1.25rem;right:1.25rem;z-index:9999;background:rgba(9,9,11,0.95);backdrop-filter:blur(12px);border:1px solid rgba(63,63,70,0.8);border-radius:16px;padding:6px 10px;display:flex;align-items:center;gap:6px;box-shadow:0 20px 40px rgba(0,0,0,0.6);font-family:inherit;font-size:12px;color:#fff;">
+  <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(39,39,42,0.8);border-radius:10px;font-weight:700;color:#a1a1aa;">
+    <span style="width:8px;height:8px;border-radius:50%;background:#22d3ee;display:inline-block;"></span>
+    <span>Test As:</span>
+  </div>
+  <button type="button" id="personaBtnUnregistered" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:transparent;color:#a1a1aa;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+    👤 Unregistered
+  </button>
+  <button type="button" id="personaBtnPending" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:transparent;color:#fbbf24;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+    ⏳ Pending User
+  </button>
+  <button type="button" id="personaBtnApproved" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:transparent;color:#34d399;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+    ✅ Approved Beta Tester
+  </button>
+  <button type="button" id="personaBtnAdmin" class="persona-tab-btn" style="padding:6px 10px;border-radius:10px;border:none;background:rgba(168,85,247,0.2);color:#c084fc;border:1px solid rgba(168,85,247,0.4);font-weight:700;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:36px;">
+    🛡️ Admin
+  </button>
+  <button type="button" id="personaCloseBtn" style="background:transparent;border:none;color:#71717a;cursor:pointer;padding:4px 6px;border-radius:6px;font-size:14px;min-height:32px;" title="Dismiss">✕</button>
+</aside>
 </body>
 </html>
