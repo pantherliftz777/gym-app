@@ -39,8 +39,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Syne:wght@600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/dashboard-styles.css?v=9.4.0">
-  <link rel="stylesheet" href="/styles.css?v=9.4.0">
+  <link rel="stylesheet" href="/dashboard-styles.css?v=9.5.0">
+  <link rel="stylesheet" href="/styles.css?v=9.5.0">
   <link rel="preload" as="image" href="assets/hero-carousel/hero-01.png">
 </head>
 <body>
@@ -3815,6 +3815,17 @@
                   Lap
                 </button>
               </div>
+
+              <!-- Post-Finish GPS Run Export PR Banner -->
+              <div id="gpsFinishExportBanner" style="display:none;margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <div>
+                  <b style="display:block;font-size:0.86rem;color:#059669;" id="gpsFinishExportSummaryText">Run completed! Ready to export as PR Card.</b>
+                  <span style="font-size:0.75rem;color:var(--glass-text-secondary);">Download as PNG, JPG, JPEG, or PDF with your live GPS route.</span>
+                </div>
+                <button type="button" class="solid-button small" id="gpsPostFinishExportBtn" style="background:linear-gradient(135deg,#10b981,#0284c7);font-weight:700;padding:8px 14px;">
+                  Export GPS PR Card
+                </button>
+              </div>
             </div>
           </div>
 
@@ -3840,6 +3851,9 @@
 
               <button type="button" class="solid-button small" id="actSaveSummaryBtn" style="width:100%;justify-content:center;background:#2563eb;padding:9px;font-size:.85rem;">
                 Save Activity to Cloud
+              </button>
+              <button type="button" class="outline-button small" id="actExportPRBtn" style="width:100%;justify-content:center;margin-top:8px;border-color:#10b981;color:#059669;padding:8px;font-size:.84rem;font-weight:700;">
+                Export &amp; Share GPS PR Card
               </button>
             </div>
 
@@ -6710,6 +6724,18 @@
 
           <div>
             <label style="display:block;font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--glass-text-secondary);margin-bottom:6px;">
+              Tracking Category
+            </label>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;" id="prCategoryPicker">
+              <button type="button" class="outline-button small pr-cat-chip active" data-category="workout" style="padding:5px 10px;font-size:0.75rem;border-radius:999px;border-color:#0284c7;color:#0284c7;font-weight:700;">Workout PR</button>
+              <button type="button" class="outline-button small pr-cat-chip" data-category="gps" style="padding:5px 10px;font-size:0.75rem;border-radius:999px;font-weight:600;">GPS Run / Cardio</button>
+              <button type="button" class="outline-button small pr-cat-chip" data-category="nutrition" style="padding:5px 10px;font-size:0.75rem;border-radius:999px;font-weight:600;">Nutrition PR</button>
+              <button type="button" class="outline-button small pr-cat-chip" data-category="progress" style="padding:5px 10px;font-size:0.75rem;border-radius:999px;font-weight:600;">Progress PR</button>
+            </div>
+          </div>
+
+          <div>
+            <label style="display:block;font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--glass-text-secondary);margin-bottom:6px;">
               Card Theme
             </label>
             <div style="display:flex;gap:6px;flex-wrap:wrap;" id="prThemePicker">
@@ -6818,11 +6844,11 @@
 <script src="shared/nutritionAdvisor.js?v=9.2.0"></script>
 <script src="modules/exercise-equipment-engine.js?v=8.1.0"></script>
 <script src="modules/beta-manager.js?v=8.1.0"></script>
-<script src="fitfuel.js?v=9.4.0"></script>
+<script src="fitfuel.js?v=9.5.0"></script>
 <script src="modules/gym-planner.js?v=8.1.0"></script>
 <script src="modules/pwa-sync.js?v=8.1.0"></script>
 <script src="modules/voice-coach.js?v=8.1.0"></script>
-<script src="modules/social-card.js?v=9.4.0"></script>
+<script src="modules/social-card.js?v=9.5.0"></script>
 <script src="modules/jspdf.umd.min.js"></script>
 <script src="modules/qrcode.min.js"></script>
 <script src="modules/recipe-studio.js?v=8.1.0"></script>

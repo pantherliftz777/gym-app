@@ -9776,10 +9776,23 @@ async function finishGpsTracking() {
   };
 
   try {
+    window._lastGpsPRSession = { ...sessionData, created_at: new Date().toISOString() };
+  } catch (e) {}
+
+  try {
     await FF.saveActivitySession(sessionData);
     toast(`Session saved! ${gpsDistanceKm.toFixed(2)} km · ${calories} kcal burned.`);
   } catch (err) {
     toast(`Session saved locally: ${gpsDistanceKm.toFixed(2)} km`);
+  }
+
+  const finishBanner = $('#gpsFinishExportBanner');
+  const finishTxt = $('#gpsFinishExportSummaryText');
+  if (finishBanner) {
+    if (finishTxt) {
+      finishTxt.textContent = `${gpsMode.toUpperCase()} completed (${sessionData.distance_km} km · ${calories} kcal)! Export as PR Card.`;
+    }
+    finishBanner.style.display = 'flex';
   }
 
   // Update pedometer
@@ -9941,13 +9954,29 @@ async function renderActivityHistory() {
               ${s.notes || 'Outdoor GPS Tracking'}
             </div>
           </div>
-          <div style="text-align:right;">
+          <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
             <b style="font-size:1.1rem;color:var(--ff-emerald);display:block;">${s.distance_km} km</b>
             <span style="font-size:0.75rem;color:var(--ff-text-secondary);">${timeStr} · ${s.calories} kcal</span>
+            <button type="button" class="outline-button small gps-hist-export-btn" data-type="${escapeHtml(s.type || 'running')}" data-dist="${s.distance_km || 0}" data-dur="${s.duration_sec || 0}" data-cal="${s.calories || 0}" data-pace="${escapeHtml(s.avg_pace || "0'00\"")}" style="padding:3px 9px;font-size:0.7rem;border-color:#0284c7;color:#0284c7;">
+              Export PR
+            </button>
           </div>
         </div>
       `;
     }).join('');
+    container.querySelectorAll('.gps-hist-export-btn').forEach(btn => {
+      btn.onclick = () => {
+        if (typeof window.openPRModalWithCategory === 'function') {
+          window.openPRModalWithCategory('gps', {
+            type: btn.dataset.type,
+            distance_km: Number(btn.dataset.dist) || 0,
+            duration_sec: Number(btn.dataset.dur) || 0,
+            calories: Number(btn.dataset.cal) || 0,
+            avg_pace: btn.dataset.pace || "0'00\""
+          });
+        }
+      };
+    });
   } catch (e) {
     container.innerHTML = '<div style="color:var(--glass-text-secondary);font-size:0.84rem;padding:12px;">Local session store ready.</div>';
   }
@@ -13028,27 +13057,145 @@ function initV5Features() {
 
   // 3. Export & PR Share Modal
   let activePrTheme = 'midnight-gold';
+  let activePrCategory = 'workout';
+  let customGpsOverride = null;
+
+  function formatDurationMMSS(totalSec) {
+    const sec = Math.max(0, Math.round(Number(totalSec) || 0));
+    const hrs = Math.floor(sec / 3600);
+    const mins = Math.floor((sec % 3600) / 60);
+    const rem = sec % 60;
+    if (hrs > 0) return `${hrs}H ${mins}M`;
+    return `${mins}M ${String(rem).padStart(2, '0')}S`;
+  }
+
+  function getCategoryDefaultHeadline(cat) {
+    const prof = (typeof profile !== 'undefined' && profile) ? profile : {};
+    const list = (typeof workoutsDone !== 'undefined' && Array.isArray(workoutsDone)) ? workoutsDone : [];
+    const latest = list[list.length - 1] || list[0] || {};
+    const moves = Array.isArray(latest.moves) ? latest.moves : [];
+
+    if (cat === 'gps') {
+      const g = customGpsOverride || window._lastGpsPRSession || {};
+      const distVal = Number(g.distance_km ?? ($('#gpsHudDist') ? parseFloat($('#gpsHudDist').textContent) : 0)) || 3.42;
+      const modeName = String(g.type || (typeof gpsMode !== 'undefined' ? gpsMode : 'run')).toUpperCase();
+      return `${modeName} · ${distVal.toFixed(2)} KM PR`;
+    }
+    if (cat === 'nutrition') {
+      const todayKey = (typeof today === 'function') ? today() : new Date().toISOString().slice(0, 10);
+      const dayItems = (typeof log !== 'undefined' && log && Array.isArray(log[todayKey])) ? log[todayKey] : [];
+      const pSum = dayItems.reduce((s, x) => s + (Number(x.p) || 0), 0) || (prof.p || 145);
+      return `MACRO GOAL · ${Math.round(pSum)}G PROTEIN`;
+    }
+    if (cat === 'progress') {
+      const streakVal = (typeof streakTracker !== 'undefined' && streakTracker && streakTracker.currentStreak) ? streakTracker.currentStreak : 7;
+      return `CONSISTENCY PR · ${streakVal}-DAY STREAK`;
+    }
+    return (moves[0] && moves[0].name) ? `${moves[0].name.toUpperCase()} · ${moves[0].weight || 105} KG` : 'BENCH PRESS · 105 KG';
+  }
 
   function getAthletePRCardStats() {
     const prof = (typeof profile !== 'undefined' && profile) ? profile : {};
     const list = (typeof workoutsDone !== 'undefined' && Array.isArray(workoutsDone)) ? workoutsDone : [];
     const latest = list[list.length - 1] || list[0] || {};
     const moves = Array.isArray(latest.moves) ? latest.moves : [];
-    const computedSets = Number(latest.sets) || moves.length * 3 || 18;
-    const computedVol = Number(latest.volume) || moves.reduce((s, m) => s + ((Number(m.sets) || 3) * (Number(m.reps) || 10) * (Number(m.weight) || 40)), 0) || 8420;
     const streakVal = (typeof streakTracker !== 'undefined' && streakTracker && streakTracker.currentStreak) ? streakTracker.currentStreak : 7;
     const customPrVal = ($('#prCustomHeadlineInput') ? $('#prCustomHeadlineInput').value.trim() : '');
-    const defaultPr = (moves[0] && moves[0].name) ? `${moves[0].name.toUpperCase()} · ${moves[0].weight || 105} KG` : 'BENCH PRESS · 105 KG';
+    const headline = customPrVal || getCategoryDefaultHeadline(activePrCategory);
+    const athleteName = prof.name || localStorage.getItem('fitfuel_username') || 'FitFuel Athlete';
+
+    if (activePrCategory === 'gps') {
+      const g = customGpsOverride || window._lastGpsPRSession || {};
+      const distVal = Number(g.distance_km ?? ($('#gpsHudDist') ? parseFloat($('#gpsHudDist').textContent) : 0)) || 3.42;
+      const durSec = Number(g.duration_sec) || 1532;
+      const paceStr = g.avg_pace && g.avg_pace !== "0'00\"" ? g.avg_pace : ($('#gpsHudCurrentPace')?.textContent || '7\'28"');
+      const calVal = Number(g.calories ?? ($('#gpsHudCal') ? parseInt($('#gpsHudCal').textContent, 10) : 0)) || 246;
+      const modeName = String(g.type || (typeof gpsMode !== 'undefined' ? gpsMode : 'running')).toUpperCase();
+      let routeCoords = [];
+      try {
+        routeCoords = typeof g.route_coords === 'string' ? JSON.parse(g.route_coords) : (Array.isArray(g.route_coords) ? g.route_coords : []);
+      } catch (e) {}
+
+      return {
+        category: 'gps',
+        theme: activePrTheme,
+        name: athleteName,
+        workoutTitle: `OUTDOOR ${modeName} SESSION`,
+        streak: streakVal,
+        pr: headline,
+        routeCoords,
+        tiles: [
+          { label: 'DISTANCE', value: `${distVal.toFixed(2)} KM`, color: '#38bdf8' },
+          { label: 'AVG PACE', value: `${paceStr} /KM`, color: '#10b981' },
+          { label: 'DURATION', value: formatDurationMMSS(durSec), color: '#fbbf24' },
+          { label: 'ACTIVE BURN', value: `${calVal} KCAL`, color: '#fb923c' }
+        ],
+        highlights: [`${modeName} Route`, 'GPS Tracked', 'Split Verified']
+      };
+    }
+
+    if (activePrCategory === 'nutrition') {
+      const todayKey = (typeof today === 'function') ? today() : new Date().toISOString().slice(0, 10);
+      const dayItems = (typeof log !== 'undefined' && log && Array.isArray(log[todayKey])) ? log[todayKey] : [];
+      const kcal = dayItems.reduce((s, x) => s + (Number(x.k) || 0), 0) || (prof.cal || 2050);
+      const pSum = dayItems.reduce((s, x) => s + (Number(x.p) || 0), 0) || (prof.p || 145);
+      const cSum = dayItems.reduce((s, x) => s + (Number(x.c) || 0), 0) || (prof.c || 210);
+      const waterMl = (typeof water !== 'undefined' && water && water.ml) ? water.ml : 2400;
+
+      return {
+        category: 'nutrition',
+        theme: activePrTheme,
+        name: athleteName,
+        workoutTitle: `${prof.goal || 'LEAN PERFORMANCE'} FUEL LOG`,
+        streak: streakVal,
+        pr: headline,
+        tiles: [
+          { label: 'CALORIES HIT', value: `${Math.round(kcal)} KCAL`, color: '#38bdf8' },
+          { label: 'PROTEIN FUEL', value: `${Math.round(pSum)}G`, color: '#10b981' },
+          { label: 'CARBOHYDRATES', value: `${Math.round(cSum)}G`, color: '#fbbf24' },
+          { label: 'HYDRATION', value: `${(waterMl / 1000).toFixed(1)} L`, color: '#22d3ee' }
+        ],
+        highlights: [`${dayItems.length || 4} Meals Logged`, 'Macro Balanced', 'Clean Hydration']
+      };
+    }
+
+    if (activePrCategory === 'progress') {
+      const wList = (typeof weightLog !== 'undefined' && Array.isArray(weightLog)) ? weightLog : [];
+      const curW = wList.length ? wList[wList.length - 1].wKg : (prof.wKg || 72);
+      const startW = wList.length ? wList[0].wKg : curW;
+      const deltaW = (curW - startW).toFixed(1);
+      const deltaLabel = Number(deltaW) > 0 ? `+${deltaW} KG` : `${deltaW} KG`;
+
+      return {
+        category: 'progress',
+        theme: activePrTheme,
+        name: athleteName,
+        workoutTitle: `${prof.goal || 'ATHLETE RECOMPOSITION'}`,
+        streak: streakVal,
+        pr: headline,
+        tiles: [
+          { label: 'CURRENT WEIGHT', value: `${curW} KG`, color: '#38bdf8' },
+          { label: 'WEIGHT TREND', value: deltaLabel, color: '#10b981' },
+          { label: 'ACTIVE STREAK', value: `${streakVal} DAYS`, color: '#fbbf24' },
+          { label: 'SESSIONS LOGGED', value: `${list.length || 12} TOTAL`, color: '#a855f7' }
+        ],
+        highlights: ['Habit Consistency', 'Progress Verified', 'Goal On Track']
+      };
+    }
+
+    const computedSets = Number(latest.sets) || moves.length * 3 || 18;
+    const computedVol = Number(latest.volume) || moves.reduce((s, m) => s + ((Number(m.sets) || 3) * (Number(m.reps) || 10) * (Number(m.weight) || 40)), 0) || 8420;
 
     return {
+      category: 'workout',
       theme: activePrTheme,
-      name: prof.name || localStorage.getItem('fitfuel_username') || 'FitFuel Athlete',
+      name: athleteName,
       workoutTitle: String(latest.focus || latest.name || (plan && plan.workout && plan.workout.name) || 'ELITE HYPERTROPHY WORKOUT').toUpperCase(),
       volume: `${Math.round(computedVol).toLocaleString('en-US')} KG`,
       sets: `${computedSets} SETS`,
       calories: `${Math.round(Number(latest.calories || latest.kcal || 540))} KCAL`,
       streak: streakVal,
-      pr: customPrVal || defaultPr,
+      pr: headline,
       highlights: moves.slice(0, 3).map(m => m.name).filter(Boolean)
     };
   }
@@ -13060,18 +13207,59 @@ function initV5Features() {
     }
   }
 
+  function setActivePrCategory(cat, resetHeadline = true) {
+    activePrCategory = ['workout', 'gps', 'nutrition', 'progress'].includes(cat) ? cat : 'workout';
+    $$('#prCategoryPicker .pr-cat-chip').forEach(b => {
+      const isMatch = b.dataset.category === activePrCategory;
+      b.classList.toggle('active', isMatch);
+      b.style.borderColor = isMatch ? '#0284c7' : '';
+      b.style.color = isMatch ? '#0284c7' : '';
+      b.style.fontWeight = isMatch ? '700' : '600';
+    });
+    if (resetHeadline && $('#prCustomHeadlineInput')) {
+      $('#prCustomHeadlineInput').value = getCategoryDefaultHeadline(activePrCategory);
+    }
+    refreshPRCardPreview();
+  }
+
+  window.openPRModalWithCategory = function(cat = 'workout', overrides = null) {
+    if (cat === 'gps' && overrides) {
+      customGpsOverride = overrides;
+    } else if (cat !== 'gps') {
+      customGpsOverride = null;
+    }
+    setActivePrCategory(cat, true);
+    openModal('#exportModal');
+    setTimeout(refreshPRCardPreview, 40);
+  };
+
   const exportBtn = $('#btnExportPRShare');
   if (exportBtn) {
     exportBtn.addEventListener('click', () => {
+      customGpsOverride = null;
       const prInp = $('#prCustomHeadlineInput');
       if (prInp && !prInp.value.trim()) {
-        prInp.value = getAthletePRCardStats().pr;
+        prInp.value = getCategoryDefaultHeadline(activePrCategory);
       }
       openModal('#exportModal');
       setTimeout(refreshPRCardPreview, 40);
     });
   }
   $('#closeExportModalBtn')?.addEventListener('click', () => closeModal('#exportModal'));
+
+  $('#gpsPostFinishExportBtn')?.addEventListener('click', () => {
+    window.openPRModalWithCategory('gps', window._lastGpsPRSession || null);
+  });
+  $('#actExportPRBtn')?.addEventListener('click', () => {
+    window.openPRModalWithCategory('gps', window._lastGpsPRSession || null);
+  });
+
+  $$('#prCategoryPicker .pr-cat-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      customGpsOverride = null;
+      setActivePrCategory(btn.dataset.category || 'workout', true);
+    });
+  });
 
   $$('#prThemePicker .pr-theme-chip').forEach(btn => {
     btn.addEventListener('click', () => {

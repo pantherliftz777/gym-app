@@ -270,6 +270,79 @@
     ctx.restore();
   }
 
+  function drawGpsRouteWatermark(ctx, x, y, w, h, coords, accentColor, secondaryColor) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 34);
+    ctx.clip();
+
+    const pad = 46;
+    const rx = x + pad;
+    const ry = y + 26;
+    const rw = w - pad * 2;
+    const rh = h - 52;
+
+    let points = [];
+    if (Array.isArray(coords) && coords.length >= 2) {
+      let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+      coords.forEach(c => {
+        const lat = Number(c.lat);
+        const lng = Number(c.lng);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          if (lat < minLat) minLat = lat;
+          if (lat > maxLat) maxLat = lat;
+          if (lng < minLng) minLng = lng;
+          if (lng > maxLng) maxLng = lng;
+        }
+      });
+      const latSpan = Math.max(0.0005, maxLat - minLat);
+      const lngSpan = Math.max(0.0005, maxLng - minLng);
+      points = coords.map(c => ({
+        px: rx + ((Number(c.lng) - minLng) / lngSpan) * rw,
+        py: ry + rh - ((Number(c.lat) - minLat) / latSpan) * rh
+      }));
+    } else {
+      // Sleek stylized outdoor run loop trail when synthetic/static session has <2 coords
+      points = [
+        { px: rx + rw * 0.08, py: ry + rh * 0.72 },
+        { px: rx + rw * 0.24, py: ry + rh * 0.34 },
+        { px: rx + rw * 0.44, py: ry + rh * 0.56 },
+        { px: rx + rw * 0.65, py: ry + rh * 0.20 },
+        { px: rx + rw * 0.84, py: ry + rh * 0.45 },
+        { px: rx + rw * 0.92, py: ry + rh * 0.26 }
+      ];
+    }
+
+    // Outer glow stroke
+    ctx.globalAlpha = 0.22;
+    ctx.strokeStyle = secondaryColor || '#38bdf8';
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    points.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.px, p.py) : ctx.lineTo(p.px, p.py)));
+    ctx.stroke();
+
+    // Inner crisp route trace
+    ctx.globalAlpha = 0.45;
+    ctx.strokeStyle = accentColor || '#fbbf24';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    points.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.px, p.py) : ctx.lineTo(p.px, p.py)));
+    ctx.stroke();
+
+    // Start & Finish markers
+    const first = points[0];
+    const last = points[points.length - 1];
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath(); ctx.arc(first.px, first.py, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = accentColor || '#fbbf24';
+    ctx.beginPath(); ctx.arc(last.px, last.py, 10, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+  }
+
   // 4. Generate High-Craft 1080x1920 Athlete PR Story Card
   async function generatePRStoryCard(stats = {}) {
     const canvas = document.createElement('canvas');
@@ -281,6 +354,7 @@
     const T = PR_THEMES[themeKey];
     const FF_FONT = '"Inter", "Segoe UI", system-ui, -apple-system, sans-serif';
 
+    const category = ['workout', 'gps', 'nutrition', 'progress'].includes(stats.category) ? stats.category : 'workout';
     const profile = readStoreJson('ff_profile', null, {}) || {};
     const workouts = normalizeWorkoutsList();
     const streakObj = readStoreJson('ff_streakTracker', null, {});
@@ -295,7 +369,13 @@
     const prText = String(stats.pr || 'BENCH PRESS · 105 KG').toUpperCase();
     const highlights = Array.isArray(stats.highlights) && stats.highlights.length
       ? stats.highlights.slice(0, 3)
-      : ['Progressive Overload', 'Peak Power Output', 'Form Verified'];
+      : (category === 'gps'
+          ? ['Outdoor GPS Verified', 'Route Split Pace', 'Cardio Endurance']
+          : category === 'nutrition'
+            ? ['Macro Target Hit', 'Clean Fuel Ratio', 'Hydration Logged']
+            : category === 'progress'
+              ? ['Streak Consistency', 'Body Recomp', 'Verified Check-In']
+              : ['Progressive Overload', 'Peak Power Output', 'Form Verified']);
     const dateStr = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
 
     // 1. Studio Deep Backdrop
@@ -486,13 +566,23 @@
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
+    if (category === 'gps') {
+      drawGpsRouteWatermark(ctx, heroX, heroY, heroW, heroH, stats.routeCoords, T.accent, T.secondary);
+    }
+
     // Trophy crest + Eyebrow
     drawTrophyVector(ctx, 540, heroY + 86, 1.9, T.accent);
 
+    const eyebrowMap = {
+      workout: 'NEW PERSONAL RECORD UNLOCKED',
+      gps: 'LIVE GPS ACTIVITY PR UNLOCKED',
+      nutrition: 'DAILY NUTRITION & MACRO PR',
+      progress: 'BODY & CONSISTENCY MILESTONE'
+    };
     ctx.textAlign = 'center';
     ctx.fillStyle = T.accent;
     ctx.font = `800 24px ${FF_FONT}`;
-    ctx.fillText('NEW PERSONAL RECORD UNLOCKED', 540, heroY + 178);
+    ctx.fillText(eyebrowMap[category] || eyebrowMap.workout, 540, heroY + 178);
 
     // Huge dynamic PR Headline (cleanly scaled to fit card width)
     const prDisplay = prText.replace(/^NEW\s+1RM\s+PR:\s*/i, '');
@@ -521,10 +611,19 @@
     const tileW = (heroW - 28) / 2;
     const tileH = 230;
 
-    drawMetricTile(ctx, heroX, gridY, tileW, tileH, 'SESSION VOLUME', volume, T.secondary, T.tileBg, FF_FONT);
-    drawMetricTile(ctx, heroX + tileW + 28, gridY, tileW, tileH, 'SETS COMPLETED', sets, T.accent, T.tileBg, FF_FONT);
-    drawMetricTile(ctx, heroX, gridY + tileH + 28, tileW, tileH, 'ACTIVE BURN', calories, '#fb923c', T.tileBg, FF_FONT);
-    drawMetricTile(ctx, heroX + tileW + 28, gridY + tileH + 28, tileW, tileH, 'READINESS INDEX', 'PEAK FORM', '#34d399', T.tileBg, FF_FONT);
+    const tiles = Array.isArray(stats.tiles) && stats.tiles.length === 4
+      ? stats.tiles
+      : [
+          { label: 'SESSION VOLUME', value: volume, color: T.secondary },
+          { label: 'SETS COMPLETED', value: sets, color: T.accent },
+          { label: 'ACTIVE BURN', value: calories, color: '#fb923c' },
+          { label: 'READINESS INDEX', value: 'PEAK FORM', color: '#34d399' }
+        ];
+
+    drawMetricTile(ctx, heroX, gridY, tileW, tileH, tiles[0].label, tiles[0].value, tiles[0].color || T.secondary, T.tileBg, FF_FONT);
+    drawMetricTile(ctx, heroX + tileW + 28, gridY, tileW, tileH, tiles[1].label, tiles[1].value, tiles[1].color || T.accent, T.tileBg, FF_FONT);
+    drawMetricTile(ctx, heroX, gridY + tileH + 28, tileW, tileH, tiles[2].label, tiles[2].value, tiles[2].color || '#fb923c', T.tileBg, FF_FONT);
+    drawMetricTile(ctx, heroX + tileW + 28, gridY + tileH + 28, tileW, tileH, tiles[3].label, tiles[3].value, tiles[3].color || '#34d399', T.tileBg, FF_FONT);
 
     // 7. Highlight Exercise Pills Strip
     const pillRowY = gridY + (tileH * 2) + 84;

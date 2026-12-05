@@ -69,13 +69,30 @@ async function runTests() {
     assert(previewDrawn, 'Live PR card preview canvas should render rich artwork on open');
     console.log('  [PASS] 3-dots -> Export & Share PR opens redesigned modal with live 1080x1920 preview');
 
-    // 2. Test theme switcher & custom headline
+    // 2. Test category tabs (Workout, GPS, Nutrition, Progress) & theme switcher
+    await page.click('#prCategoryPicker [data-category="gps"]');
+    await new Promise(r => setTimeout(r, 150));
+    const gpsHeadline = await page.$eval('#prCustomHeadlineInput', el => el.value);
+    assert(gpsHeadline.includes('KM PR'), `GPS category should populate distance headline, got ${gpsHeadline}`);
+
+    await page.click('#prCategoryPicker [data-category="nutrition"]');
+    await new Promise(r => setTimeout(r, 150));
+    const nutHeadline = await page.$eval('#prCustomHeadlineInput', el => el.value);
+    assert(nutHeadline.includes('PROTEIN'), `Nutrition category should populate macro headline, got ${nutHeadline}`);
+
+    await page.click('#prCategoryPicker [data-category="progress"]');
+    await new Promise(r => setTimeout(r, 150));
+    const progHeadline = await page.$eval('#prCustomHeadlineInput', el => el.value);
+    assert(progHeadline.includes('STREAK'), `Progress category should populate streak headline, got ${progHeadline}`);
+
+    await page.click('#prCategoryPicker [data-category="workout"]');
     await page.click('#prThemePicker [data-theme="cyber-emerald"]');
     await page.$eval('#prCustomHeadlineInput', el => {
       el.value = 'DEADLIFT · 180 KG';
       el.dispatchEvent(new Event('input'));
     });
     await new Promise(r => setTimeout(r, 150));
+    console.log('  [PASS] All 4 tracking category tabs (Workout, GPS, Nutrition, Progress) & themes update live PR card');
 
     // 3. Test primary PR Story PNG download — verify SINGLE download even if rapid double-clicked
     await page.evaluate(() => { window.__downloadLog = []; });
@@ -112,8 +129,29 @@ async function runTests() {
     await new Promise(r => setTimeout(r, 250));
     const stillOpen = await page.$eval('#exportModal', el => el.classList.contains('open'));
     assert.strictEqual(stillOpen, false, 'Close button must close Export modal cleanly');
+
+    // 6. Live GPS Tracking Run Completion -> Export GPS PR Card Flow
+    await page.evaluate(() => {
+      if (typeof window.switchView === 'function') window.switchView('activity');
+    });
+    await new Promise(r => setTimeout(r, 400));
+    await page.click('#gpsStartBtn');
+    await new Promise(r => setTimeout(r, 1200));
+    await page.click('#gpsFinishBtn');
+    await page.waitForFunction(() => {
+      const b = document.getElementById('gpsFinishExportBanner');
+      return b && window.getComputedStyle(b).display !== 'none';
+    }, { timeout: 6000 });
+    await page.click('#gpsPostFinishExportBtn');
+    await page.waitForFunction(() => {
+      const m = document.getElementById('exportModal');
+      const gpsTab = document.querySelector('#prCategoryPicker [data-category="gps"]');
+      return m && m.classList.contains('open') && gpsTab && gpsTab.classList.contains('active');
+    }, { timeout: 5000 });
+    console.log('  [PASS] Completing live GPS session reveals Export GPS PR Card banner & opens GPS PR Card modal');
+
     assert.strictEqual(pageErrors.length, 0, `Expected 0 page errors, got: ${pageErrors.join('; ')}`);
-    console.log('  [PASS] Export modal closes cleanly with 0 runtime errors');
+    console.log('  [PASS] Export modal & GPS PR flow completed with 0 runtime errors');
 
     console.log('\n======================================================');
     console.log('✅ ALL PR EXPORT UI & SINGLE-DOWNLOAD TESTS PASSED!');
