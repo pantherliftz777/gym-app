@@ -12989,7 +12989,11 @@ window.deleteHistoryAssessment = async function(id) {
 };
 
 /* ---------- V5 Advanced Feature Orchestrator ---------- */
+let _v5FeaturesInitialized = false;
 function initV5Features() {
+  if (_v5FeaturesInitialized) return;
+  _v5FeaturesInitialized = true;
+
   // 1. PWA Install Button
   const pwaBtn = $('#btnPwaInstall');
   if (pwaBtn) {
@@ -13023,25 +13027,97 @@ function initV5Features() {
   }
 
   // 3. Export & PR Share Modal
+  let activePrTheme = 'midnight-gold';
+
+  function getAthletePRCardStats() {
+    const prof = (typeof profile !== 'undefined' && profile) ? profile : {};
+    const list = (typeof workoutsDone !== 'undefined' && Array.isArray(workoutsDone)) ? workoutsDone : [];
+    const latest = list[list.length - 1] || list[0] || {};
+    const moves = Array.isArray(latest.moves) ? latest.moves : [];
+    const computedSets = Number(latest.sets) || moves.length * 3 || 18;
+    const computedVol = Number(latest.volume) || moves.reduce((s, m) => s + ((Number(m.sets) || 3) * (Number(m.reps) || 10) * (Number(m.weight) || 40)), 0) || 8420;
+    const streakVal = (typeof streakTracker !== 'undefined' && streakTracker && streakTracker.currentStreak) ? streakTracker.currentStreak : 7;
+    const customPrVal = ($('#prCustomHeadlineInput') ? $('#prCustomHeadlineInput').value.trim() : '');
+    const defaultPr = (moves[0] && moves[0].name) ? `${moves[0].name.toUpperCase()} · ${moves[0].weight || 105} KG` : 'BENCH PRESS · 105 KG';
+
+    return {
+      theme: activePrTheme,
+      name: prof.name || localStorage.getItem('fitfuel_username') || 'FitFuel Athlete',
+      workoutTitle: String(latest.focus || latest.name || (plan && plan.workout && plan.workout.name) || 'ELITE HYPERTROPHY WORKOUT').toUpperCase(),
+      volume: `${Math.round(computedVol).toLocaleString('en-US')} KG`,
+      sets: `${computedSets} SETS`,
+      calories: `${Math.round(Number(latest.calories || latest.kcal || 540))} KCAL`,
+      streak: streakVal,
+      pr: customPrVal || defaultPr,
+      highlights: moves.slice(0, 3).map(m => m.name).filter(Boolean)
+    };
+  }
+
+  function refreshPRCardPreview() {
+    const pv = $('#prCardPreviewCanvas');
+    if (pv && window.FitFuelSocial && typeof window.FitFuelSocial.renderPreviewToCanvas === 'function') {
+      window.FitFuelSocial.renderPreviewToCanvas(pv, getAthletePRCardStats());
+    }
+  }
+
   const exportBtn = $('#btnExportPRShare');
   if (exportBtn) {
-    exportBtn.addEventListener('click', () => openModal('#exportModal'));
+    exportBtn.addEventListener('click', () => {
+      const prInp = $('#prCustomHeadlineInput');
+      if (prInp && !prInp.value.trim()) {
+        prInp.value = getAthletePRCardStats().pr;
+      }
+      openModal('#exportModal');
+      setTimeout(refreshPRCardPreview, 40);
+    });
   }
   $('#closeExportModalBtn')?.addEventListener('click', () => closeModal('#exportModal'));
 
-  $('#btnExportWorkoutsCSV')?.addEventListener('click', () => window.FitFuelSocial?.exportWorkoutsCSV());
-  $('#btnExportNutritionCSV')?.addEventListener('click', () => window.FitFuelSocial?.exportNutritionCSV());
-  $('#btnExportFullJSON')?.addEventListener('click', () => window.FitFuelSocial?.exportFullBackupJSON());
-  $('#btnDownloadPRStoryCard')?.addEventListener('click', () => {
-    const prof = (typeof FF !== 'undefined' && FF.state && FF.state.profile) ? FF.state.profile : {};
-    const wo = (typeof FF !== 'undefined' && FF.state && FF.state.workouts && FF.state.workouts[0]) ? FF.state.workouts[0] : {};
-    window.FitFuelSocial?.openAndDownloadPRCard({
-      name: prof.name || localStorage.getItem('fitfuel_username') || 'FitFuel Athlete',
-      workoutTitle: wo.focus ? wo.focus.toUpperCase() : 'ELITE HYPERTROPHY WORKOUT',
-      volume: (wo.volume || 8420) + ' KG',
-      sets: (wo.sets || 18) + ' SETS',
-      pr: 'NEW 1RM PR: BENCH PRESS 105 KG'
+  $$('#prThemePicker .pr-theme-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activePrTheme = btn.dataset.theme || 'midnight-gold';
+      $$('#prThemePicker .pr-theme-chip').forEach(b => {
+        b.classList.remove('active');
+        b.style.borderColor = '';
+        b.style.color = '';
+      });
+      btn.classList.add('active');
+      const colorMap = { 'midnight-gold': '#fbbf24', 'cyber-emerald': '#10b981', 'solar-flame': '#fb7185' };
+      btn.style.borderColor = colorMap[activePrTheme] || '#fbbf24';
+      btn.style.color = colorMap[activePrTheme] || '#fbbf24';
+      refreshPRCardPreview();
     });
+  });
+
+  $('#prCustomHeadlineInput')?.addEventListener('input', () => {
+    refreshPRCardPreview();
+  });
+
+  async function handleFormatDownload(format, btnEl) {
+    if (!btnEl || btnEl.disabled) return;
+    btnEl.disabled = true;
+    const origText = btnEl.textContent;
+    btnEl.textContent = `Saving .${String(format).toUpperCase()}...`;
+    try {
+      await window.FitFuelSocial?.downloadPRCardAs(format, getAthletePRCardStats());
+    } finally {
+      setTimeout(() => {
+        btnEl.disabled = false;
+        btnEl.textContent = origText;
+      }, 900);
+    }
+  }
+
+  $('#btnDownloadPRStoryCard')?.addEventListener('click', () => {
+    handleFormatDownload('png', $('#btnDownloadPRStoryCard'));
+  });
+  $$('.ff-pr-fmt-btn').forEach(fmtBtn => {
+    fmtBtn.addEventListener('click', () => {
+      handleFormatDownload(fmtBtn.dataset.format || 'png', fmtBtn);
+    });
+  });
+  $('#btnSharePRStoryCard')?.addEventListener('click', () => {
+    window.FitFuelSocial?.shareOrCopyPRCard(getAthletePRCardStats());
   });
 
   // 4. Barcode Scanner Modal & Logic
@@ -13108,8 +13184,6 @@ function initV5Features() {
 
 /* ---------- Boot Application & Immediate Lifecycle Bindings ---------- */
 bootApp();
-initInteractiveHeroAndAppButtons();
-initV5Features();
 
 function handleAppActionRoutes(targetRoute) {
   try {

@@ -12,7 +12,8 @@ const testFiles = [
   'tests/voice_recipe_and_barcode_scanner.test.js',
   'tests/gated_beta_approvals.test.js',
   'tests/beta_feedback_engine.test.js',
-  'tests/nutrition_photo_and_ai_advisor.test.js'
+  'tests/nutrition_photo_and_ai_advisor.test.js',
+  'tests/social_pr_export.test.js'
 ];
 
 function runTestFile(file) {

@@ -13398,3 +13398,37 @@ html.dark .ff-advisor-kicker {
   font-size: 0.76rem;
   color: var(--glass-text-secondary, #475569);
 }
+
+
+#exportModal .modal-card {
+  max-width: 720px !important;
+  width: 100%;
+}
+
+.ff-export-panel {
+  width: 100%;
+  height: auto;
+  background: var(--glass-surface-subtle, rgba(255, 255, 255, 0.72));
+  border: 1px solid var(--glass-border, rgba(15, 23, 42, 0.12));
+  border-radius: 18px;
+  padding: 16px;
+}
+
+html.dark .ff-export-panel,
+[data-theme="dark"] .ff-export-panel {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.ff-pr-export-grid {
+  display: grid;
+  grid-template-columns: 204px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 640px) {
+  .ff-pr-export-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
