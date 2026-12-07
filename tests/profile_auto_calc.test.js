@@ -99,9 +99,10 @@ async function runTests() {
       ft: document.getElementById('pfHeightFtInput')?.value,
       inc: document.getElementById('pfHeightInInput')?.value,
       weightUnit: document.getElementById('pfWeightUnit')?.textContent.trim(),
-      impVisible: window.getComputedStyle(document.getElementById('pfHeightImperialWrap')).display !== 'none'
+      impVisible: window.getComputedStyle(document.getElementById('pfHeightImperialWrap')).display !== 'none',
+      metricHidden: window.getComputedStyle(document.getElementById('pfHeightMetricWrap')).display === 'none'
     }));
-    assert(impState.impVisible && impState.ft === '5' && impState.inc === '9', `Expected 175cm -> 5 ft 9 in, got ${JSON.stringify(impState)}`);
+    assert(impState.impVisible && impState.metricHidden && impState.ft === '5' && impState.inc === '9', `Expected 175cm -> 5 ft 9 in (and metric wrap hidden), got ${JSON.stringify(impState)}`);
     assert.strictEqual(impState.weightUnit, 'lbs', 'Weight unit switches to lbs in Imperial');
     await page.click('#unitSwitch [data-unit="Metric"]');
     await new Promise(r => setTimeout(r, 150));

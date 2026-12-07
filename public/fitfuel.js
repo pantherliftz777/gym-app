@@ -4940,8 +4940,14 @@ function syncProfileUnitUi(unitMode, hCmVal, wKgVal) {
   $$('#unitSwitch button').forEach(x => {
     x.classList.toggle('active', x.dataset.unit === (isImp ? 'Imperial' : 'Metric'));
   });
-  if ($('#pfHeightMetricWrap')) $('#pfHeightMetricWrap').style.display = isImp ? 'none' : 'flex';
-  if ($('#pfHeightImperialWrap')) $('#pfHeightImperialWrap').style.display = isImp ? 'flex' : 'none';
+  if ($('#pfHeightMetricWrap')) {
+    $('#pfHeightMetricWrap').classList.toggle('ff-hidden', isImp);
+    $('#pfHeightMetricWrap').style.setProperty('display', isImp ? 'none' : 'flex', 'important');
+  }
+  if ($('#pfHeightImperialWrap')) {
+    $('#pfHeightImperialWrap').classList.toggle('ff-hidden', !isImp);
+    $('#pfHeightImperialWrap').style.setProperty('display', isImp ? 'flex' : 'none', 'important');
+  }
   if ($('#pfHeightUnit')) $('#pfHeightUnit').textContent = 'cm';
   if ($('#pfWeightUnit')) $('#pfWeightUnit').textContent = isImp ? 'lbs' : 'kg';
 

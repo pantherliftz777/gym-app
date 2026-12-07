@@ -8397,6 +8397,10 @@ body.is-offline::before {
 }
 
 #barcodeScannerModal .modal-card,
+.ff-hidden {
+  display: none !important;
+}
+
 #exportModal .modal-card {
   background: var(--bg-card);
   backdrop-filter: blur(24px);
@@ -13399,6 +13403,10 @@ html.dark .ff-advisor-kicker {
   color: var(--glass-text-secondary, #475569);
 }
 
+
+.ff-hidden {
+  display: none !important;
+}
 
 #exportModal .modal-card {
   max-width: 720px !important;
