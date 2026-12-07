@@ -39,8 +39,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Syne:wght@600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/dashboard-styles.css?v=9.5.0">
-  <link rel="stylesheet" href="/styles.css?v=9.5.0">
+  <link rel="stylesheet" href="/dashboard-styles.css?v=9.6.0">
+  <link rel="stylesheet" href="/styles.css?v=9.6.0">
   <link rel="preload" as="image" href="assets/hero-carousel/hero-01.png">
 </head>
 <body>
@@ -2841,6 +2841,22 @@
 
             <div class="profile-fields" style="margin-top:20px;">
               <label>
+                Age (Years)
+                <div class="input-unit">
+                  <input type="number" id="pfAgeInput" value="26" min="13" max="100" placeholder="26">
+                  <span>yrs</span>
+                </div>
+              </label>
+
+              <label>
+                Gender / Sex
+                <select id="pfGenderSelect">
+                  <option value="male" selected>Male</option>
+                  <option value="female">Female</option>
+                </select>
+              </label>
+
+              <label>
                 Height
                 <div class="input-unit">
                   <input type="number" id="pfHeightInput" value="175" placeholder="175">
@@ -2857,30 +2873,33 @@
               </label>
 
               <label class="full-field">
-                Target Calorie Goal
-                <div class="input-unit">
-                  <input type="number" id="pfCalorieInput" value="2100" placeholder="2100">
-                  <span>kcal / day</span>
-                </div>
-              </label>
-
-              <label class="full-field">
                 Primary Goal
                 <select id="pfGoalSelect">
-                  <option value="Fat loss">Fat loss</option>
-                  <option value="Maintain weight" selected>Maintain weight</option>
-                  <option value="Build muscle">Build muscle</option>
-                  <option value="Improve fitness">Improve fitness</option>
+                  <option value="Fat loss">Fat loss (-450 kcal deficit)</option>
+                  <option value="Maintain weight" selected>Maintain weight (TDEE balance)</option>
+                  <option value="Build muscle">Build muscle (+300 kcal surplus)</option>
+                  <option value="Improve fitness">Improve fitness (+100 kcal performance)</option>
                 </select>
               </label>
 
               <label>
                 Training Days / Week
                 <select id="pfDaysSelect">
-                  <option value="3">3 days</option>
-                  <option value="4" selected>4 days</option>
-                  <option value="5">5 days</option>
-                  <option value="6">6 days</option>
+                  <option value="3">3 days / week</option>
+                  <option value="4" selected>4 days / week</option>
+                  <option value="5">5 days / week</option>
+                  <option value="6">6 days / week</option>
+                </select>
+              </label>
+
+              <label>
+                Activity Level
+                <select id="pfActivitySelect">
+                  <option value="sedentary">Sedentary (Desk / Minimal)</option>
+                  <option value="light">Light (1-3 workouts/wk)</option>
+                  <option value="moderate" selected>Moderate (3-5 workouts/wk)</option>
+                  <option value="active">Active (6+ workouts/wk)</option>
+                  <option value="extra">Athlete (2x daily / labor)</option>
                 </select>
               </label>
 
@@ -2891,6 +2910,52 @@
                   <option value="no">No creatine</option>
                 </select>
               </label>
+
+              <label>
+                <span style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span>Daily Calorie Target</span>
+                  <span id="pfAutoCalBadge" style="font-size:0.68rem;font-weight:800;color:#059669;background:rgba(16,185,129,0.14);padding:2px 7px;border-radius:999px;">AI AUTO</span>
+                </span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <div class="input-unit" style="flex:1;">
+                    <input type="number" id="pfCalorieInput" value="2585" placeholder="Auto-calculated">
+                    <span>kcal</span>
+                  </div>
+                  <button type="button" id="pfResetAutoMacrosBtn" class="outline-button small" title="Recalculate from Age, Gender, Height, Weight &amp; Goal" style="padding:8px 10px;font-size:0.74rem;white-space:nowrap;border-color:#0284c7;color:#0284c7;font-weight:700;">
+                    Auto-Calc
+                  </button>
+                </div>
+              </label>
+            </div>
+
+            <!-- Live AI Metabolic & Macro Auto-Calculation Panel -->
+            <div id="pfAutoMetabolicCard" style="margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--glass-surface-subtle,#f8fafc);border:1px solid var(--glass-border,#cbd5e1);">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                <b style="font-size:0.86rem;color:var(--glass-text-primary);">AI Metabolic &amp; Macro Engine (Auto-Calculated)</b>
+                <span style="font-size:0.74rem;font-weight:700;color:#0284c7;" id="pfAutoMacroSplitText">140g P · 295g C · 72g F</span>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;">
+                <div style="padding:8px 10px;border-radius:10px;background:var(--glass-bg,rgba(255,255,255,0.65));border:1px solid var(--glass-border-subtle,#e2e8f0);">
+                  <span style="display:block;font-size:0.68rem;font-weight:700;color:var(--glass-text-secondary);text-transform:uppercase;">BMI</span>
+                  <strong id="pfBmiVal" style="font-size:1.02rem;color:var(--glass-text-primary);">22.9</strong>
+                  <span id="pfBmiCat" style="font-size:0.7rem;font-weight:700;color:#059669;margin-left:4px;">Normal</span>
+                </div>
+                <div style="padding:8px 10px;border-radius:10px;background:var(--glass-bg,rgba(255,255,255,0.65));border:1px solid var(--glass-border-subtle,#e2e8f0);">
+                  <span style="display:block;font-size:0.68rem;font-weight:700;color:var(--glass-text-secondary);text-transform:uppercase;">BMR (Resting)</span>
+                  <strong id="pfBmrVal" style="font-size:1.02rem;color:var(--glass-text-primary);">1,668</strong>
+                  <span style="font-size:0.7rem;color:var(--glass-text-secondary);">kcal</span>
+                </div>
+                <div style="padding:8px 10px;border-radius:10px;background:var(--glass-bg,rgba(255,255,255,0.65));border:1px solid var(--glass-border-subtle,#e2e8f0);">
+                  <span style="display:block;font-size:0.68rem;font-weight:700;color:var(--glass-text-secondary);text-transform:uppercase;">TDEE (Maint.)</span>
+                  <strong id="pfTdeeVal" style="font-size:1.02rem;color:#0284c7;">2,585</strong>
+                  <span style="font-size:0.7rem;color:var(--glass-text-secondary);">kcal</span>
+                </div>
+                <div style="padding:8px 10px;border-radius:10px;background:var(--glass-bg,rgba(255,255,255,0.65));border:1px solid var(--glass-border-subtle,#e2e8f0);">
+                  <span style="display:block;font-size:0.68rem;font-weight:700;color:var(--glass-text-secondary);text-transform:uppercase;">AI Goal Target</span>
+                  <strong id="pfAutoCalVal" style="font-size:1.02rem;color:#059669;">2,585</strong>
+                  <span style="font-size:0.7rem;color:var(--glass-text-secondary);">kcal</span>
+                </div>
+              </div>
             </div>
 
             <div class="profile-divider"></div>
@@ -6844,7 +6909,7 @@
 <script src="shared/nutritionAdvisor.js?v=9.2.0"></script>
 <script src="modules/exercise-equipment-engine.js?v=8.1.0"></script>
 <script src="modules/beta-manager.js?v=8.1.0"></script>
-<script src="fitfuel.js?v=9.5.0"></script>
+<script src="fitfuel.js?v=9.6.0"></script>
 <script src="modules/gym-planner.js?v=8.1.0"></script>
 <script src="modules/pwa-sync.js?v=8.1.0"></script>
 <script src="modules/voice-coach.js?v=8.1.0"></script>

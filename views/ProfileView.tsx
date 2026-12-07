@@ -31,15 +31,47 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [formData, setFormData] = useState<UserProfile>({ ...profile });
   const [isEraseModalOpen, setIsEraseModalOpen] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [manualOverride, setManualOverride] = useState(false);
+
+  const computeAutoMetabolics = (nextProfile: UserProfile) => {
+    const safeW = Math.max(30, Number(nextProfile.weightKg) || 70);
+    const safeH = Math.max(100, Number(nextProfile.heightCm) || 175);
+    const safeAge = Math.min(100, Math.max(13, Number(nextProfile.age) || 26));
+    const bmr = bmrMifflinStJeor(safeW, safeH, safeAge, nextProfile.gender);
+    const tdee = calculateTDEE(bmr, 'moderate');
+    const surplus =
+      nextProfile.goal === 'hypertrophy' ? 300 :
+      nextProfile.goal === 'gain' ? 500 :
+      nextProfile.goal === 'loss' ? -400 : 0;
+    const targetCal = Math.max(1200, Math.round(tdee + surplus));
+    const macroTargets = calculateMacros(targetCal, nextProfile.goal, safeW);
+    return { bmr, tdee, targetCal, macroTargets };
+  };
+
+  const updateBiometrics = (patch: Partial<UserProfile>) => {
+    setFormData(prev => {
+      const updated = { ...prev, ...patch };
+      if (manualOverride) return updated;
+      const { bmr, tdee, targetCal, macroTargets } = computeAutoMetabolics(updated);
+      return {
+        ...updated,
+        bmr,
+        tdee,
+        targetCalories: targetCal,
+        macros: {
+          protein: macroTargets.protein,
+          carbs: macroTargets.carbs,
+          fat: macroTargets.fat,
+        },
+      };
+    });
+  };
+
+  const liveBmi = ((Math.max(30, Number(formData.weightKg) || 70)) / Math.pow((Math.max(100, Number(formData.heightCm) || 175)) / 100, 2)).toFixed(1);
 
   const handleRecalculateMifflin = () => {
-    const bmr = bmrMifflinStJeor(formData.weightKg, formData.heightCm, formData.age, formData.gender);
-    const tdee = calculateTDEE(bmr, 'moderate');
-    // For hypertrophy, add 300 kcal surplus
-    const surplus = formData.goal === 'hypertrophy' || formData.goal === 'gain' ? 300 : formData.goal === 'loss' ? -400 : 0;
-    const targetCal = tdee + surplus;
-    const macroTargets = calculateMacros(targetCal, formData.goal, formData.weightKg);
-
+    setManualOverride(false);
+    const { bmr, tdee, targetCal, macroTargets } = computeAutoMetabolics(formData);
     setFormData(prev => ({
       ...prev,
       bmr,
@@ -51,7 +83,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         fat: macroTargets.fat,
       },
     }));
-    showToast('Recalculated BMR, TDEE and Macro split using Mifflin-St Jeor equation!', 'info');
+    showToast('Recalculated BMI, BMR, TDEE and Macro split automatically!', 'info');
   };
 
   const handleSave = (e: React.FormEvent) => {
@@ -137,7 +169,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               label="Age (Years)"
               type="number"
               value={formData.age}
-              onChange={e => setFormData({ ...formData, age: Number(e.target.value) })}
+              onChange={e => updateBiometrics({ age: Number(e.target.value) })}
               required
             />
           </div>
@@ -149,7 +181,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </label>
               <SegmentedPills
                 value={formData.gender}
-                onChange={g => setFormData({ ...formData, gender: g })}
+                onChange={g => updateBiometrics({ gender: g })}
                 options={[
                   { label: 'Male', value: 'male' },
                   { label: 'Female', value: 'female' },
@@ -162,7 +194,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               label="Height (cm)"
               type="number"
               value={formData.heightCm}
-              onChange={e => setFormData({ ...formData, heightCm: Number(e.target.value) })}
+              onChange={e => updateBiometrics({ heightCm: Number(e.target.value) })}
               required
             />
 
@@ -171,7 +203,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               type="number"
               step="0.1"
               value={formData.weightKg}
-              onChange={e => setFormData({ ...formData, weightKg: Number(e.target.value) })}
+              onChange={e => updateBiometrics({ weightKg: Number(e.target.value) })}
               required
             />
 
@@ -180,7 +212,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               type="number"
               step="0.1"
               value={formData.targetWeightKg}
-              onChange={e => setFormData({ ...formData, targetWeightKg: Number(e.target.value) })}
+              onChange={e => updateBiometrics({ targetWeightKg: Number(e.target.value) })}
               required
             />
           </div>
@@ -192,7 +224,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </label>
               <select
                 value={formData.goal}
-                onChange={e => setFormData({ ...formData, goal: e.target.value as any })}
+                onChange={e => updateBiometrics({ goal: e.target.value as any })}
                 className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-surface border border-border text-sm text-text focus-visible:outline focus-visible:outline-accent"
               >
                 <option value="hypertrophy">Muscle Hypertrophy (+300 kcal Surplus)</option>
@@ -209,15 +241,35 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               required
             />
           </div>
+
+          <div className="grid grid-cols-3 gap-3 p-3.5 rounded-xl bg-surface-card border border-border text-xs">
+            <div>
+              <span className="text-text-muted uppercase font-bold block">Live BMI</span>
+              <strong className="text-sm font-mono text-text">{liveBmi}</strong>
+            </div>
+            <div>
+              <span className="text-text-muted uppercase font-bold block">BMR (Mifflin)</span>
+              <strong className="text-sm font-mono text-text">{formData.bmr} kcal</strong>
+            </div>
+            <div>
+              <span className="text-text-muted uppercase font-bold block">TDEE (Maint.)</span>
+              <strong className="text-sm font-mono text-accent">{formData.tdee} kcal</strong>
+            </div>
+          </div>
         </Card>
 
         {/* Target Overrides Card */}
         <Card className="p-6 sm:p-8 space-y-6">
-          <div className="flex items-center gap-2 pb-3 border-b border-border">
-            <Shield className="w-5 h-5 text-accent" />
-            <h2 className="font-display font-extrabold text-base text-text">
-              Target Overrides & Daily Macro Ceilings
-            </h2>
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-border">
+            <div className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-accent" />
+              <h2 className="font-display font-extrabold text-base text-text">
+                Auto-Calculated Daily Targets (Optional Override)
+              </h2>
+            </div>
+            <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-surface-card border border-border text-accent">
+              {manualOverride ? 'MANUAL OVERRIDE' : 'AI AUTO-SYNCED'}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-5">
@@ -225,7 +277,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               label="Target Calories (kcal)"
               type="number"
               value={formData.targetCalories}
-              onChange={e => setFormData({ ...formData, targetCalories: Number(e.target.value) })}
+              onChange={e => {
+                setManualOverride(true);
+                setFormData({ ...formData, targetCalories: Number(e.target.value) });
+              }}
               required
             />
             <Input

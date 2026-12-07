@@ -13,7 +13,8 @@ const testFiles = [
   'tests/gated_beta_approvals.test.js',
   'tests/beta_feedback_engine.test.js',
   'tests/nutrition_photo_and_ai_advisor.test.js',
-  'tests/social_pr_export.test.js'
+  'tests/social_pr_export.test.js',
+  'tests/profile_auto_calc.test.js'
 ];
 
 function runTestFile(file) {
