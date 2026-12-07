@@ -706,8 +706,11 @@ function calcWaterFromWeight(w, units, creatine, days) {
 function updateLiveWaterEstimate() {
   const w = Number($('#pfWeightInput') ? $('#pfWeightInput').value : 0) || profile.wKg || 68;
   const units = profile.units || 'Metric';
-  const cInput = $('#frontCreatineGramsInput');
-  const cGrams = cInput ? Number(cInput.value) : (profile.creatineGrams !== undefined ? profile.creatineGrams : (profile.creatine === 'no' ? 0 : 5));
+  const pfCInput = $('#pfCreatineGramsInput');
+  const frontCInput = $('#frontCreatineGramsInput');
+  const cGrams = pfCInput
+    ? Math.max(0, Number(pfCInput.value) || 0)
+    : (frontCInput ? Number(frontCInput.value) : (profile.creatineGrams !== undefined ? profile.creatineGrams : (profile.creatine === 'no' ? 0 : 5)));
   const days = Number($('#pfDaysSelect') ? $('#pfDaysSelect').value : 4);
 
   const details = calcWaterDetails(w, units, cGrams, days, weatherState.tempC);
@@ -4932,6 +4935,32 @@ $('#saveCustomFoodBtn').onclick = () => {
 };
 
 /* ---------- Profile View Rendering & Saving ---------- */
+function syncProfileUnitUi(unitMode, hCmVal, wKgVal) {
+  const isImp = (unitMode === 'Imperial');
+  $$('#unitSwitch button').forEach(x => {
+    x.classList.toggle('active', x.dataset.unit === (isImp ? 'Imperial' : 'Metric'));
+  });
+  if ($('#pfHeightMetricWrap')) $('#pfHeightMetricWrap').style.display = isImp ? 'none' : 'flex';
+  if ($('#pfHeightImperialWrap')) $('#pfHeightImperialWrap').style.display = isImp ? 'flex' : 'none';
+  if ($('#pfHeightUnit')) $('#pfHeightUnit').textContent = 'cm';
+  if ($('#pfWeightUnit')) $('#pfWeightUnit').textContent = isImp ? 'lbs' : 'kg';
+
+  const safeCm = Number(hCmVal) || 175;
+  const safeKg = Number(wKgVal) || 70;
+  if (isImp) {
+    const totalIn = Math.max(36, Math.round(safeCm / 2.54));
+    const ft = Math.floor(totalIn / 12);
+    const remIn = totalIn % 12;
+    if ($('#pfHeightFtInput')) $('#pfHeightFtInput').value = ft;
+    if ($('#pfHeightInInput')) $('#pfHeightInInput').value = remIn;
+    if ($('#pfHeightInput')) $('#pfHeightInput').value = safeCm;
+    if ($('#pfWeightInput')) $('#pfWeightInput').value = Math.round(safeKg * 2.20462);
+  } else {
+    if ($('#pfHeightInput')) $('#pfHeightInput').value = Math.round(safeCm);
+    if ($('#pfWeightInput')) $('#pfWeightInput').value = Number(safeKg.toFixed(1));
+  }
+}
+
 function renderProfileView() {
   const name = (session && session.name) ? session.name : profile.name || 'Jordan Davis';
   const email = (session && session.email) ? session.email : profile.email || 'jordan.davis@example.com';
@@ -4968,18 +4997,13 @@ function renderProfileView() {
   // Fill Inputs
   if ($('#pfAgeInput')) $('#pfAgeInput').value = profile.age || 26;
   if ($('#pfGenderSelect')) $('#pfGenderSelect').value = profile.gender || 'male';
-  if ($('#pfHeightInput')) {
-    const hVal = profile.units === 'Imperial' ? Math.round((profile.hCm || 175) / 2.54) : (profile.hCm || 175);
-    $('#pfHeightInput').value = hVal;
-  }
-  if ($('#pfWeightInput')) {
-    const wVal = profile.units === 'Imperial' ? Math.round((profile.wKg || 70) * 2.20462) : (profile.wKg || 70);
-    $('#pfWeightInput').value = wVal;
-  }
+  syncProfileUnitUi(profile.units || 'Metric', profile.hCm || 175, profile.wKg || 70);
   if ($('#pfGoalSelect')) $('#pfGoalSelect').value = profile.goal || 'Maintain weight';
   if ($('#pfDaysSelect')) $('#pfDaysSelect').value = profile.days || 4;
-  if ($('#pfActivitySelect')) $('#pfActivitySelect').value = profile.activity || 'moderate';
-  if ($('#pfCreatineSelect')) $('#pfCreatineSelect').value = profile.creatine || 'yes';
+  if ($('#pfCreatineGramsInput')) {
+    const cg = profile.creatineGrams !== undefined ? profile.creatineGrams : (profile.creatine === 'no' ? 0 : 5);
+    $('#pfCreatineGramsInput').value = cg;
+  }
   if ($('#pfCalorieInput')) $('#pfCalorieInput').value = profile.cal || 2585;
 
   recomputeProfileTargets({ respectOverride: Boolean(profile.manualCalOverride) });
@@ -4997,15 +5021,23 @@ function renderProfileView() {
 
 function getProfileMetricStats() {
   const isImp = (profile.units === 'Imperial');
-  const rawH = Number($('#pfHeightInput')?.value) || (profile.hCm || 175);
-  const rawW = Number($('#pfWeightInput')?.value) || (profile.wKg || 70);
-  const hCm = isImp ? Math.round(rawH * 2.54) : rawH;
+  let hCm = profile.hCm || 175;
+  if (isImp) {
+    const ft = Math.max(0, Number($('#pfHeightFtInput')?.value) || 0);
+    const inc = Math.max(0, Number($('#pfHeightInInput')?.value) || 0);
+    const totalIn = ft * 12 + inc;
+    if (totalIn > 0) hCm = Math.round(totalIn * 2.54);
+  } else {
+    hCm = Number($('#pfHeightInput')?.value) || profile.hCm || 175;
+  }
+
+  const rawW = Number($('#pfWeightInput')?.value) || (isImp ? Math.round((profile.wKg || 70) * 2.20462) : (profile.wKg || 70));
   const wKg = isImp ? Number((rawW * 0.45359237).toFixed(1)) : rawW;
   const age = Math.min(100, Math.max(13, Number($('#pfAgeInput')?.value) || profile.age || 26));
   const gender = $('#pfGenderSelect')?.value || profile.gender || 'male';
   const goal = $('#pfGoalSelect')?.value || profile.goal || 'Maintain weight';
   const days = Number($('#pfDaysSelect')?.value) || profile.days || 4;
-  const activity = $('#pfActivitySelect')?.value || profile.activity || 'moderate';
+  const activity = days <= 2 ? 'sedentary' : days === 3 ? 'light' : days === 4 ? 'moderate' : days === 5 ? 'active' : 'extra';
   return { hCm, wKg, age, gender, goal, days, activity };
 }
 
@@ -5113,7 +5145,10 @@ function saveProfileData() {
   profile.goal = stats.goal;
   profile.days = stats.days;
   profile.activity = stats.activity;
-  profile.creatine = $('#pfCreatineSelect')?.value || 'yes';
+  const creatineG = Math.max(0, Number($('#pfCreatineGramsInput')?.value ?? 5) || 0);
+  profile.creatineGrams = creatineG;
+  profile.creatine = creatineG > 0 ? 'yes' : 'no';
+  if ($('#frontCreatineGramsInput')) $('#frontCreatineGramsInput').value = creatineG;
   profile.bmi = calc.bmi;
   profile.bmr = calc.bmr;
   profile.tdee = calc.tdee;
@@ -5135,24 +5170,17 @@ $('#saveProfileBtn').onclick = saveProfileData;
 /* Unit Switcher & Live Profile Field Listeners */
 $$('#unitSwitch button').forEach(b => {
   b.onclick = () => {
-    $$('#unitSwitch button').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
     const u = b.dataset.unit;
     const oldUnits = profile.units || 'Metric';
-    profile.units = u;
-    if ($('#pfHeightUnit')) $('#pfHeightUnit').textContent = u === 'Metric' ? 'cm' : 'in';
-    if ($('#pfWeightUnit')) $('#pfWeightUnit').textContent = u === 'Metric' ? 'kg' : 'lbs';
+    if (oldUnits === u) return;
 
-    if (oldUnits !== u) {
-      if ($('#pfWeightInput')) {
-        const curW = Number($('#pfWeightInput').value) || profile.wKg || 70;
-        $('#pfWeightInput').value = u === 'Imperial' ? Math.round(curW * 2.20462) : Math.round(curW / 2.20462);
-      }
-      if ($('#pfHeightInput')) {
-        const curH = Number($('#pfHeightInput').value) || profile.hCm || 175;
-        $('#pfHeightInput').value = u === 'Imperial' ? Math.round(curH / 2.54) : Math.round(curH * 2.54);
-      }
-    }
+    // Read exact Metric height/weight BEFORE flipping units
+    const currentStats = getProfileMetricStats();
+    profile.units = u;
+    profile.hCm = currentStats.hCm;
+    profile.wKg = currentStats.wKg;
+
+    syncProfileUnitUi(u, currentStats.hCm, currentStats.wKg);
     recomputeProfileTargets({ respectOverride: Boolean(profile.manualCalOverride) });
     store.set('profile', profile);
     toast(`Units switched to ${u}`);
@@ -5160,23 +5188,14 @@ $$('#unitSwitch button').forEach(b => {
 });
 
 // Live automatic recalculation whenever basic body details or goals change
-['#pfAgeInput', '#pfHeightInput', '#pfWeightInput'].forEach(sel => {
+['#pfAgeInput', '#pfHeightInput', '#pfHeightFtInput', '#pfHeightInInput', '#pfWeightInput', '#pfCreatineGramsInput'].forEach(sel => {
   const el = $(sel);
   if (el) el.oninput = () => recomputeProfileTargets({ respectOverride: Boolean(profile.manualCalOverride) });
 });
-['#pfGenderSelect', '#pfGoalSelect', '#pfActivitySelect', '#pfCreatineSelect'].forEach(sel => {
+['#pfGenderSelect', '#pfGoalSelect', '#pfDaysSelect'].forEach(sel => {
   const el = $(sel);
   if (el) el.onchange = () => recomputeProfileTargets({ respectOverride: Boolean(profile.manualCalOverride) });
 });
-if ($('#pfDaysSelect')) {
-  $('#pfDaysSelect').onchange = () => {
-    const d = Number($('#pfDaysSelect').value) || 4;
-    if ($('#pfActivitySelect')) {
-      $('#pfActivitySelect').value = d <= 3 ? 'light' : d >= 6 ? 'active' : 'moderate';
-    }
-    recomputeProfileTargets({ respectOverride: Boolean(profile.manualCalOverride) });
-  };
-}
 if ($('#pfCalorieInput')) {
   $('#pfCalorieInput').oninput = () => {
     profile.manualCalOverride = true;

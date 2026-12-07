@@ -90,14 +90,40 @@ async function runTests() {
     assert.strictEqual(resetState.cal, femaleCal, 'Reset restores exact AI-calculated calories');
     console.log('  [PASS] Manual calorie override and 1-click Reset to AI Auto-Calc work cleanly');
 
-    // 5. Save Profile and confirm persisted BMI/BMR/TDEE/Age/Gender in localStorage
+    // 5. Test Imperial conversion (175 cm -> 5 ft 9 in, Weight -> lbs) and Metric roundtrip
+    await page.click('#unitSwitch [data-unit="Metric"]');
+    await page.$eval('#pfHeightInput', el => { el.value = '175'; el.dispatchEvent(new Event('input')); });
+    await page.click('#unitSwitch [data-unit="Imperial"]');
+    await new Promise(r => setTimeout(r, 150));
+    const impState = await page.evaluate(() => ({
+      ft: document.getElementById('pfHeightFtInput')?.value,
+      inc: document.getElementById('pfHeightInInput')?.value,
+      weightUnit: document.getElementById('pfWeightUnit')?.textContent.trim(),
+      impVisible: window.getComputedStyle(document.getElementById('pfHeightImperialWrap')).display !== 'none'
+    }));
+    assert(impState.impVisible && impState.ft === '5' && impState.inc === '9', `Expected 175cm -> 5 ft 9 in, got ${JSON.stringify(impState)}`);
+    assert.strictEqual(impState.weightUnit, 'lbs', 'Weight unit switches to lbs in Imperial');
+    await page.click('#unitSwitch [data-unit="Metric"]');
+    await new Promise(r => setTimeout(r, 150));
+    console.log(`  [PASS] Metric (175cm) <-> Imperial (${impState.ft}ft ${impState.inc}in, ${impState.weightUnit}) conversion verified`);
+
+    // 6. Verify redundant #pfActivitySelect is removed & manual Creatine input works
+    const hasActivityDuplicate = await page.evaluate(() => !!document.getElementById('pfActivitySelect'));
+    assert.strictEqual(hasActivityDuplicate, false, 'Redundant pfActivitySelect should be consolidated into pfDaysSelect');
+    await page.$eval('#pfCreatineGramsInput', el => {
+      el.value = '8';
+      el.dispatchEvent(new Event('input'));
+    });
+
+    // 7. Save Profile and confirm persisted BMI/BMR/TDEE/Age/Gender/Creatine in localStorage
     await page.click('#saveProfileBtn');
     await new Promise(r => setTimeout(r, 250));
     const savedProf = await page.evaluate(() => JSON.parse(localStorage.getItem('ff_profile') || '{}'));
     assert.strictEqual(savedProf.gender, 'female', 'Gender persisted in ff_profile');
+    assert.strictEqual(savedProf.creatineGrams, 8, 'Manual creatine grams (8g) persisted cleanly');
     assert(savedProf.bmi > 20 && savedProf.bmr > 900 && savedProf.tdee > 1200, 'BMI, BMR, and TDEE persisted in ff_profile');
     assert.strictEqual(pageErrors.length, 0, `Expected 0 page errors, got: ${pageErrors.join('; ')}`);
-    console.log('  [PASS] Profile biometrics, BMI, BMR, TDEE, and AI macros saved cleanly with 0 errors');
+    console.log('  [PASS] Consolidated activity selector, manual creatine quantity (8g), BMI, BMR, TDEE, and AI macros saved cleanly');
 
     console.log('\n======================================================');
     console.log('✅ ALL PROFILE AUTO-CALCULATION TESTS PASSED!');

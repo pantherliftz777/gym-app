@@ -63,7 +63,7 @@ self.addEventListener('activate', event => {
     }).then(() => caches.open(CACHE_NAME)).then(cache => {
       return cache.keys().then(requests => Promise.all(
         requests
-          .filter(r => r.url.includes('?v=8.') || r.url.includes('?v=9.2.') || r.url.includes('?v=9.3.') || r.url.includes('?v=9.4.') || r.url.includes('?v=9.5.') || r.url.includes('fitfuel.js') || r.url.includes('api.js') || r.url.includes('social-card.js'))
+          .filter(r => r.url.includes('?v=8.') || r.url.includes('?v=9.2.') || r.url.includes('?v=9.3.') || r.url.includes('?v=9.4.') || r.url.includes('?v=9.5.') || r.url.includes('?v=9.6.') || r.url.includes('?v=9.7.') || r.url.includes('fitfuel.js') || r.url.includes('api.js') || r.url.includes('social-card.js'))
           .map(r => cache.delete(r))
       ));
     }).then(() => self.clients.claim())
