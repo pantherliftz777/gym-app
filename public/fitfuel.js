@@ -54,12 +54,14 @@ function getDefaultProfile(name = 'Jordan Davis', email = '') {
     activity: 'moderate',
     hCm: 175,
     wKg: 70,
+    targetWKg: 68,
     cal: 2585,
-    p: 155,
-    c: 310,
-    f: 80,
+    p: 130,
+    c: 350,
+    f: 65,
     goal: 'Maintain weight',
     days: 4,
+    creatineGrams: 5,
     creatine: 'yes'
   };
 }
@@ -4935,7 +4937,7 @@ $('#saveCustomFoodBtn').onclick = () => {
 };
 
 /* ---------- Profile View Rendering & Saving ---------- */
-function syncProfileUnitUi(unitMode, hCmVal, wKgVal) {
+function syncProfileUnitUi(unitMode, hCmVal, wKgVal, targetWKgVal) {
   const isImp = (unitMode === 'Imperial');
   $$('#unitSwitch button').forEach(x => {
     x.classList.toggle('active', x.dataset.unit === (isImp ? 'Imperial' : 'Metric'));
@@ -4950,9 +4952,11 @@ function syncProfileUnitUi(unitMode, hCmVal, wKgVal) {
   }
   if ($('#pfHeightUnit')) $('#pfHeightUnit').textContent = 'cm';
   if ($('#pfWeightUnit')) $('#pfWeightUnit').textContent = isImp ? 'lbs' : 'kg';
+  if ($('#pfTargetWeightUnit')) $('#pfTargetWeightUnit').textContent = isImp ? 'lbs' : 'kg';
 
   const safeCm = Number(hCmVal) || 175;
   const safeKg = Number(wKgVal) || 70;
+  const safeTargetKg = Number(targetWKgVal) || safeKg;
   if (isImp) {
     const totalIn = Math.max(36, Math.round(safeCm / 2.54));
     const ft = Math.floor(totalIn / 12);
@@ -4961,9 +4965,11 @@ function syncProfileUnitUi(unitMode, hCmVal, wKgVal) {
     if ($('#pfHeightInInput')) $('#pfHeightInInput').value = remIn;
     if ($('#pfHeightInput')) $('#pfHeightInput').value = safeCm;
     if ($('#pfWeightInput')) $('#pfWeightInput').value = Math.round(safeKg * 2.20462);
+    if ($('#pfTargetWeightInput')) $('#pfTargetWeightInput').value = Math.round(safeTargetKg * 2.20462);
   } else {
     if ($('#pfHeightInput')) $('#pfHeightInput').value = Math.round(safeCm);
     if ($('#pfWeightInput')) $('#pfWeightInput').value = Number(safeKg.toFixed(1));
+    if ($('#pfTargetWeightInput')) $('#pfTargetWeightInput').value = Number(safeTargetKg.toFixed(1));
   }
 }
 
@@ -5003,16 +5009,15 @@ function renderProfileView() {
   // Fill Inputs
   if ($('#pfAgeInput')) $('#pfAgeInput').value = profile.age || 26;
   if ($('#pfGenderSelect')) $('#pfGenderSelect').value = profile.gender || 'male';
-  syncProfileUnitUi(profile.units || 'Metric', profile.hCm || 175, profile.wKg || 70);
+  syncProfileUnitUi(profile.units || 'Metric', profile.hCm || 175, profile.wKg || 70, profile.targetWKg || profile.wKg || 68);
   if ($('#pfGoalSelect')) $('#pfGoalSelect').value = profile.goal || 'Maintain weight';
   if ($('#pfDaysSelect')) $('#pfDaysSelect').value = profile.days || 4;
   if ($('#pfCreatineGramsInput')) {
     const cg = profile.creatineGrams !== undefined ? profile.creatineGrams : (profile.creatine === 'no' ? 0 : 5);
     $('#pfCreatineGramsInput').value = cg;
   }
-  if ($('#pfCalorieInput')) $('#pfCalorieInput').value = profile.cal || 2585;
 
-  recomputeProfileTargets({ respectOverride: Boolean(profile.manualCalOverride) });
+  recomputeProfileTargets();
 
   // Sync button text in topbar
   if ($('#topAuthBtn')) {
@@ -5039,16 +5044,18 @@ function getProfileMetricStats() {
 
   const rawW = Number($('#pfWeightInput')?.value) || (isImp ? Math.round((profile.wKg || 70) * 2.20462) : (profile.wKg || 70));
   const wKg = isImp ? Number((rawW * 0.45359237).toFixed(1)) : rawW;
+  const rawTW = Number($('#pfTargetWeightInput')?.value) || (isImp ? Math.round((profile.targetWKg || wKg) * 2.20462) : (profile.targetWKg || wKg));
+  const targetWKg = isImp ? Number((rawTW * 0.45359237).toFixed(1)) : rawTW;
   const age = Math.min(100, Math.max(13, Number($('#pfAgeInput')?.value) || profile.age || 26));
   const gender = $('#pfGenderSelect')?.value || profile.gender || 'male';
   const goal = $('#pfGoalSelect')?.value || profile.goal || 'Maintain weight';
   const days = Number($('#pfDaysSelect')?.value) || profile.days || 4;
-  const activity = days <= 2 ? 'sedentary' : days === 3 ? 'light' : days === 4 ? 'moderate' : days === 5 ? 'active' : 'extra';
-  return { hCm, wKg, age, gender, goal, days, activity };
+  const activity = days <= 2 ? 'sedentary' : days === 3 ? 'light' : days === 4 ? 'moderate' : 'active';
+  return { hCm, wKg, targetWKg, age, gender, goal, days, activity };
 }
 
 function computeProfileMetabolicTargets(stats) {
-  const { hCm, wKg, age, gender, goal, activity } = stats;
+  const { hCm, wKg, targetWKg, age, gender, goal, activity } = stats;
   const hM = Math.max(0.5, hCm / 100);
   const bmi = Number((wKg / (hM * hM)).toFixed(1));
   const bmiCategory = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Normal' : bmi < 30 ? 'Overweight' : 'Obese';
@@ -5060,73 +5067,47 @@ function computeProfileMetabolicTargets(stats) {
   const bmr = Math.max(900, Math.round(bmrRaw));
 
   const actMap = { sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725, extra: 1.9 };
-  const tdeeVal = algo
+  const maintenanceCal = algo
     ? Math.round(algo.tdee(bmr, activity))
     : Math.round(bmr * (actMap[activity] || 1.55));
 
   let goalDelta = 0;
-  let algoGoalKey = 'maintenance';
-  if (goal === 'Fat loss') { goalDelta = -450; algoGoalKey = 'loss'; }
-  else if (goal === 'Build muscle') { goalDelta = 300; algoGoalKey = 'gain'; }
-  else if (goal === 'Improve fitness') { goalDelta = 100; algoGoalKey = 'maintenance'; }
+  if (goal === 'Fat loss') goalDelta = -450;
+  else if (goal === 'Build muscle') goalDelta = 300;
+  else if (goal === 'Improve fitness') goalDelta = 100;
+  else if (targetWKg < wKg - 1.5) goalDelta = -400;
+  else if (targetWKg > wKg + 1.5) goalDelta = 250;
 
-  const recommendedCal = Math.max(1200, Math.round((tdeeVal + goalDelta) / 10) * 10);
-  const macroRes = algo
-    ? algo.macros(recommendedCal, algoGoalKey, wKg)
-    : {
-        protein: Math.round(wKg * (goal === 'Build muscle' ? 2.0 : goal === 'Fat loss' ? 2.1 : 1.7)),
-        fat: Math.round(wKg * 0.85),
-        carbs: 0,
-        calories: recommendedCal
-      };
-  if (!algo) {
-    macroRes.carbs = Math.max(50, Math.round((recommendedCal - macroRes.protein * 4 - macroRes.fat * 9) / 4));
-  }
+  const recommendedCal = Math.max(1200, Math.round((maintenanceCal + goalDelta) / 10) * 10);
+
+  // Realistic protein based on lean/target bodyweight (prevents inflated protein at high BMI)
+  const idealHeightWeight = Math.max(48, (hCm - 100) * (gender === 'female' ? 0.88 : 0.96));
+  const refWeightKg = (goal === 'Fat loss' || bmi >= 27)
+    ? Math.min(wKg, Math.max(targetWKg || idealHeightWeight, Math.min(wKg, idealHeightWeight)))
+    : Math.max(wKg, targetWKg || wKg);
+
+  const pPerKg = goal === 'Build muscle' ? 1.9 : goal === 'Fat loss' ? 1.85 : 1.65;
+  const protein = Math.min(210, Math.max(55, Math.round(refWeightKg * pPerKg)));
+  const fat = Math.min(110, Math.max(40, Math.round(refWeightKg * 0.85)));
+  const carbs = Math.max(50, Math.round((recommendedCal - protein * 4 - fat * 9) / 4));
 
   return {
     bmi,
     bmiCategory,
     bmr,
-    tdee: tdeeVal,
+    tdee: maintenanceCal,
     recommendedCal,
-    protein: macroRes.protein,
-    carbs: macroRes.carbs,
-    fat: macroRes.fat
+    protein,
+    carbs,
+    fat
   };
 }
 
-function recomputeProfileTargets({ respectOverride = false } = {}) {
+function recomputeProfileTargets() {
   const stats = getProfileMetricStats();
   const calc = computeProfileMetabolicTargets(stats);
-
-  let finalCal = calc.recommendedCal;
-  const calInputEl = $('#pfCalorieInput');
-  const badgeEl = $('#pfAutoCalBadge');
-
-  if (respectOverride && profile.manualCalOverride && calInputEl && Number(calInputEl.value) >= 800) {
-    finalCal = Math.round(Number(calInputEl.value));
-    if (badgeEl) {
-      badgeEl.textContent = 'MANUAL OVERRIDE';
-      badgeEl.style.color = '#d97706';
-      badgeEl.style.background = 'rgba(245,158,11,0.16)';
-    }
-  } else {
-    profile.manualCalOverride = false;
-    if (calInputEl) calInputEl.value = finalCal;
-    if (badgeEl) {
-      badgeEl.textContent = 'AI AUTO';
-      badgeEl.style.color = '#059669';
-      badgeEl.style.background = 'rgba(16,185,129,0.14)';
-    }
-  }
-
-  const macroForFinal = (typeof window !== 'undefined' && window.FF_ALGO)
-    ? window.FF_ALGO.macros(finalCal, stats.goal === 'Fat loss' ? 'loss' : stats.goal === 'Build muscle' ? 'gain' : 'maintenance', stats.wKg)
-    : {
-        protein: Math.round(stats.wKg * (stats.goal === 'Build muscle' ? 2.0 : 1.7)),
-        fat: Math.round(stats.wKg * 0.85),
-        carbs: Math.max(40, Math.round((finalCal - (Math.round(stats.wKg * 1.8) * 4) - (Math.round(stats.wKg * 0.85) * 9)) / 4))
-      };
+  const finalCal = calc.recommendedCal;
+  const macros = { protein: calc.protein, carbs: calc.carbs, fat: calc.fat };
 
   if ($('#pfBmiVal')) $('#pfBmiVal').textContent = calc.bmi.toFixed(1);
   if ($('#pfBmiCat')) $('#pfBmiCat').textContent = calc.bmiCategory;
@@ -5134,20 +5115,40 @@ function recomputeProfileTargets({ respectOverride = false } = {}) {
   if ($('#pfTdeeVal')) $('#pfTdeeVal').textContent = calc.tdee.toLocaleString('en-US');
   if ($('#pfAutoCalVal')) $('#pfAutoCalVal').textContent = finalCal.toLocaleString('en-US');
   if ($('#pfAutoMacroSplitText')) {
-    $('#pfAutoMacroSplitText').textContent = `${macroForFinal.protein}g P · ${macroForFinal.carbs}g C · ${macroForFinal.fat}g F`;
+    $('#pfAutoMacroSplitText').textContent = `${macros.protein}g Protein · ${macros.carbs}g Carbs · ${macros.fat}g Fat`;
   }
 
+  const noteEl = $('#pfTargetWeightNote');
+  if (noteEl) {
+    const diffKg = Number((stats.targetWKg - stats.wKg).toFixed(1));
+    const unitLbl = (profile.units === 'Imperial') ? 'lbs' : 'kg';
+    const targetDisp = (profile.units === 'Imperial') ? Math.round(stats.targetWKg * 2.20462) : stats.targetWKg;
+    if (Math.abs(diffKg) >= 0.5) {
+      const weeks = Math.max(2, Math.round(Math.abs(diffKg) / 0.5));
+      const sign = diffKg > 0 ? `+${(profile.units === 'Imperial' ? Math.round(diffKg * 2.20462) : diffKg)}` : (profile.units === 'Imperial' ? Math.round(diffKg * 2.20462) : diffKg);
+      noteEl.textContent = `Target Weight: ${targetDisp} ${unitLbl} (${sign} ${unitLbl}) · Est. ~${weeks} weeks at balanced pace`;
+    } else {
+      noteEl.textContent = `Target Weight: ${targetDisp} ${unitLbl} (At Maintenance Target)`;
+    }
+  }
+
+  profile.cal = finalCal;
+  profile.p = macros.protein;
+  profile.c = macros.carbs;
+  profile.f = macros.fat;
+  profile.targetWKg = stats.targetWKg;
   updateLiveWaterEstimate();
-  return { stats, calc, finalCal, macros: macroForFinal };
+  return { stats, calc, finalCal, macros };
 }
 
 function saveProfileData() {
-  const { stats, calc, finalCal, macros } = recomputeProfileTargets({ respectOverride: Boolean(profile.manualCalOverride) });
+  const { stats, calc, finalCal, macros } = recomputeProfileTargets();
 
   profile.age = stats.age;
   profile.gender = stats.gender;
   profile.hCm = stats.hCm;
   profile.wKg = stats.wKg;
+  profile.targetWKg = stats.targetWKg;
   profile.goal = stats.goal;
   profile.days = stats.days;
   profile.activity = stats.activity;
@@ -5168,7 +5169,7 @@ function saveProfileData() {
   if (typeof FF !== 'undefined' && FF.patch) FF.patch({ profile });
   renderDashboard();
   renderProfileView();
-  toast('Profile biometrics & AI targets saved!');
+  toast('Profile biometrics & targets calculated and saved!');
 }
 
 $('#saveProfileBtn').onclick = saveProfileData;
@@ -5180,39 +5181,46 @@ $$('#unitSwitch button').forEach(b => {
     const oldUnits = profile.units || 'Metric';
     if (oldUnits === u) return;
 
-    // Read exact Metric height/weight BEFORE flipping units
     const currentStats = getProfileMetricStats();
     profile.units = u;
     profile.hCm = currentStats.hCm;
     profile.wKg = currentStats.wKg;
+    profile.targetWKg = currentStats.targetWKg;
 
-    syncProfileUnitUi(u, currentStats.hCm, currentStats.wKg);
-    recomputeProfileTargets({ respectOverride: Boolean(profile.manualCalOverride) });
+    syncProfileUnitUi(u, currentStats.hCm, currentStats.wKg, currentStats.targetWKg);
+    recomputeProfileTargets();
     store.set('profile', profile);
     toast(`Units switched to ${u}`);
   };
 });
 
 // Live automatic recalculation whenever basic body details or goals change
-['#pfAgeInput', '#pfHeightInput', '#pfHeightFtInput', '#pfHeightInInput', '#pfWeightInput', '#pfCreatineGramsInput'].forEach(sel => {
+['#pfAgeInput', '#pfHeightInput', '#pfHeightFtInput', '#pfHeightInInput', '#pfWeightInput', '#pfTargetWeightInput', '#pfCreatineGramsInput'].forEach(sel => {
   const el = $(sel);
-  if (el) el.oninput = () => recomputeProfileTargets({ respectOverride: Boolean(profile.manualCalOverride) });
+  if (el) el.oninput = () => recomputeProfileTargets();
 });
 ['#pfGenderSelect', '#pfGoalSelect', '#pfDaysSelect'].forEach(sel => {
   const el = $(sel);
-  if (el) el.onchange = () => recomputeProfileTargets({ respectOverride: Boolean(profile.manualCalOverride) });
+  if (el) el.onchange = () => recomputeProfileTargets();
 });
-if ($('#pfCalorieInput')) {
-  $('#pfCalorieInput').oninput = () => {
-    profile.manualCalOverride = true;
-    recomputeProfileTargets({ respectOverride: true });
-  };
-}
-if ($('#pfResetAutoMacrosBtn')) {
-  $('#pfResetAutoMacrosBtn').onclick = () => {
-    profile.manualCalOverride = false;
-    recomputeProfileTargets({ respectOverride: false });
-    toast('Reset to AI-calculated calories & macros!');
+if ($('#pfCalculateBtn')) {
+  $('#pfCalculateBtn').onclick = () => {
+    const res = recomputeProfileTargets();
+    profile.age = res.stats.age;
+    profile.gender = res.stats.gender;
+    profile.hCm = res.stats.hCm;
+    profile.wKg = res.stats.wKg;
+    profile.targetWKg = res.stats.targetWKg;
+    profile.goal = res.stats.goal;
+    profile.days = res.stats.days;
+    profile.bmi = res.calc.bmi;
+    profile.bmr = res.calc.bmr;
+    profile.tdee = res.calc.tdee;
+    profile.waterGoal = updateLiveWaterEstimate();
+    store.set('profile', profile);
+    if (typeof FF !== 'undefined' && FF.patch) FF.patch({ profile });
+    renderDashboard();
+    toast(`Calculated: ${res.finalCal} kcal · ${res.macros.protein}g Protein · Maintenance ${res.calc.tdee} kcal`);
   };
 }
 

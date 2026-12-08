@@ -5,7 +5,7 @@ const { ensureServerRunning, stopServerIfSpawned } = require('./server_helper.js
 const BASE_URL = 'http://127.0.0.1:3000';
 
 async function runTests() {
-  console.log('=== STARTING PROFILE BMI / BMR / TDEE & MACRO AUTO-CALCULATION TESTS ===\n');
+  console.log('=== STARTING PROFILE BIOMETRICS, TARGET WEIGHT & CALCULATE TESTS ===\n');
   await ensureServerRunning();
 
   const browser = await puppeteer.launch({
@@ -27,107 +27,88 @@ async function runTests() {
     });
     await new Promise(r => setTimeout(r, 400));
 
-    // 1. Verify initial auto-calculated metrics are visible
-    const initMetrics = await page.evaluate(() => ({
-      bmi: document.getElementById('pfBmiVal')?.textContent.trim(),
-      bmr: document.getElementById('pfBmrVal')?.textContent.trim(),
-      tdee: document.getElementById('pfTdeeVal')?.textContent.trim(),
-      cal: Number(document.getElementById('pfCalorieInput')?.value || 0),
-      badge: document.getElementById('pfAutoCalBadge')?.textContent.trim(),
-      macroText: document.getElementById('pfAutoMacroSplitText')?.textContent.trim()
-    }));
-    assert(Number(initMetrics.bmi) > 10, `Initial BMI should be computed, got ${initMetrics.bmi}`);
-    assert(initMetrics.cal >= 1200, `Initial calories should be auto-computed >= 1200, got ${initMetrics.cal}`);
-    assert.strictEqual(initMetrics.badge, 'AI AUTO', 'Badge starts in AI AUTO mode');
-    console.log(`  [PASS] Profile displays live BMI=${initMetrics.bmi}, BMR=${initMetrics.bmr}, TDEE=${initMetrics.tdee}, Target=${initMetrics.cal} kcal (${initMetrics.macroText})`);
-
-    // 2. Change Weight (70 -> 85 kg) and Goal -> Fat loss; verify BMI, TDEE, Calories & Macros auto-update immediately
-    await page.$eval('#pfWeightInput', el => {
-      el.value = '85';
-      el.dispatchEvent(new Event('input'));
+    // 1. Verify kcal input & AI/TDEE jargon are removed, centered Calculate button exists
+    const uiCheck = await page.evaluate(() => {
+      const cardText = document.getElementById('pfAutoMetabolicCard')?.textContent || '';
+      const hasKcalInput = !!document.getElementById('pfCalorieInput');
+      const hasCalcBtn = !!document.getElementById('pfCalculateBtn');
+      const hasTargetWeight = !!document.getElementById('pfTargetWeightInput');
+      return {
+        hasKcalInput,
+        hasCalcBtn,
+        hasTargetWeight,
+        hasAiWord: /\bAI\b/.test(cardText),
+        hasTdeeWord: /\bTDEE\b/.test(cardText),
+        cardText
+      };
     });
-    await page.$eval('#pfGoalSelect', el => {
-      el.value = 'Fat loss';
-      el.dispatchEvent(new Event('change'));
+    assert.strictEqual(uiCheck.hasKcalInput, false, 'Manual kcal input box (#pfCalorieInput) must be removed');
+    assert.strictEqual(uiCheck.hasCalcBtn, true, 'Calculate button (#pfCalculateBtn) must exist');
+    assert.strictEqual(uiCheck.hasTargetWeight, true, 'Target Weight input (#pfTargetWeightInput) must exist');
+    assert.strictEqual(uiCheck.hasAiWord, false, 'Metabolic summary card must not contain "AI" wording');
+    assert.strictEqual(uiCheck.hasTdeeWord, false, 'Metabolic summary card must use "Maintenance Calories" instead of "TDEE"');
+    console.log('  [PASS] UI clean: #pfCalorieInput removed, #pfTargetWeightInput & #pfCalculateBtn added, friendly labels verified');
+
+    // 2. Test user's exact scenario: Age 20, Male, 178 cm, 100 kg -> Target Weight 75 kg, Fat loss -> realistic Protein!
+    await page.$eval('#pfAgeInput', el => { el.value = '20'; });
+    await page.$eval('#pfGenderSelect', el => { el.value = 'male'; });
+    await page.$eval('#pfHeightInput', el => { el.value = '178'; });
+    await page.$eval('#pfWeightInput', el => { el.value = '100'; });
+    await page.$eval('#pfTargetWeightInput', el => { el.value = '75'; });
+    await page.$eval('#pfGoalSelect', el => { el.value = 'Fat loss'; });
+    await page.$eval('#pfDaysSelect', el => { el.value = '6'; });
+    await page.$eval('#pfCreatineGramsInput', el => { el.value = '5'; });
+
+    await page.click('#pfCalculateBtn');
+    await new Promise(r => setTimeout(r, 250));
+
+    const calcState = await page.evaluate(() => {
+      const macroText = document.getElementById('pfAutoMacroSplitText')?.textContent.trim() || '';
+      const protMatch = macroText.match(/(\d+)g Protein/);
+      return {
+        bmi: Number(document.getElementById('pfBmiVal')?.textContent.trim()),
+        bmr: document.getElementById('pfBmrVal')?.textContent.trim(),
+        maint: document.getElementById('pfTdeeVal')?.textContent.trim(),
+        cal: Number((document.getElementById('pfAutoCalVal')?.textContent || '').replace(/,/g, '')),
+        protein: protMatch ? Number(protMatch[1]) : 0,
+        macroText,
+        note: document.getElementById('pfTargetWeightNote')?.textContent.trim()
+      };
     });
-    await new Promise(r => setTimeout(r, 200));
+    assert(calcState.bmi > 30, `BMI for 100kg/178cm should be >30, got ${calcState.bmi}`);
+    assert(calcState.protein > 100 && calcState.protein <= 175, `Protein target for 100kg->75kg cut should be realistic (~135-165g), not 268g; got ${calcState.protein}g`);
+    assert(calcState.note.includes('75 kg'), `Target weight note should display target 75 kg, got: ${calcState.note}`);
+    console.log(`  [PASS] Calculate updated BMI=${calcState.bmi}, BMR=${calcState.bmr}, Maint=${calcState.maint}, Goal=${calcState.cal} kcal (${calcState.macroText})`);
 
-    const fatLossMetrics = await page.evaluate(() => ({
-      bmi: Number(document.getElementById('pfBmiVal')?.textContent.trim()),
-      cal: Number(document.getElementById('pfCalorieInput')?.value || 0),
-      tdee: Number((document.getElementById('pfTdeeVal')?.textContent || '').replace(/,/g, '')),
-      macroText: document.getElementById('pfAutoMacroSplitText')?.textContent.trim()
-    }));
-    assert(fatLossMetrics.bmi > Number(initMetrics.bmi), `BMI should increase at 85kg (was ${initMetrics.bmi}, now ${fatLossMetrics.bmi})`);
-    assert(fatLossMetrics.cal < fatLossMetrics.tdee, `Fat loss calories (${fatLossMetrics.cal}) must be below TDEE (${fatLossMetrics.tdee})`);
-    console.log(`  [PASS] Changing Weight->85kg & Goal->Fat loss auto-updated BMI=${fatLossMetrics.bmi}, TDEE=${fatLossMetrics.tdee}, Calories=${fatLossMetrics.cal} (${fatLossMetrics.macroText})`);
-
-    // 3. Change Gender to female -> BMR & TDEE should decrease automatically (Mifflin-St Jeor -161 offset)
-    await page.$eval('#pfGenderSelect', el => {
-      el.value = 'female';
-      el.dispatchEvent(new Event('change'));
-    });
-    await new Promise(r => setTimeout(r, 150));
-    const femaleCal = await page.$eval('#pfCalorieInput', el => Number(el.value));
-    assert(femaleCal < fatLossMetrics.cal, `Female BMR/calorie target (${femaleCal}) should auto-adjust below male (${fatLossMetrics.cal})`);
-    console.log(`  [PASS] Switching Gender->female auto-adjusted calorie target from ${fatLossMetrics.cal} to ${femaleCal} kcal`);
-
-    // 4. Test manual override + Reset to AI Auto-Calc
-    await page.$eval('#pfCalorieInput', el => {
-      el.value = '1950';
-      el.dispatchEvent(new Event('input'));
-    });
-    const overrideBadge = await page.$eval('#pfAutoCalBadge', el => el.textContent.trim());
-    assert.strictEqual(overrideBadge, 'MANUAL OVERRIDE', 'Manual edit flips badge to MANUAL OVERRIDE');
-
-    await page.click('#pfResetAutoMacrosBtn');
-    await new Promise(r => setTimeout(r, 150));
-    const resetState = await page.evaluate(() => ({
-      badge: document.getElementById('pfAutoCalBadge')?.textContent.trim(),
-      cal: Number(document.getElementById('pfCalorieInput')?.value || 0)
-    }));
-    assert.strictEqual(resetState.badge, 'AI AUTO', 'Reset button restores AI AUTO mode');
-    assert.strictEqual(resetState.cal, femaleCal, 'Reset restores exact AI-calculated calories');
-    console.log('  [PASS] Manual calorie override and 1-click Reset to AI Auto-Calc work cleanly');
-
-    // 5. Test Imperial conversion (175 cm -> 5 ft 9 in, Weight -> lbs) and Metric roundtrip
-    await page.click('#unitSwitch [data-unit="Metric"]');
-    await page.$eval('#pfHeightInput', el => { el.value = '175'; el.dispatchEvent(new Event('input')); });
+    // 3. Test Imperial conversion (178 cm -> 5 ft 10 in, 100 kg -> 220 lbs, Target 75 kg -> 165 lbs, cm hidden!)
     await page.click('#unitSwitch [data-unit="Imperial"]');
     await new Promise(r => setTimeout(r, 150));
     const impState = await page.evaluate(() => ({
       ft: document.getElementById('pfHeightFtInput')?.value,
       inc: document.getElementById('pfHeightInInput')?.value,
+      weight: document.getElementById('pfWeightInput')?.value,
+      targetWeight: document.getElementById('pfTargetWeightInput')?.value,
       weightUnit: document.getElementById('pfWeightUnit')?.textContent.trim(),
       impVisible: window.getComputedStyle(document.getElementById('pfHeightImperialWrap')).display !== 'none',
       metricHidden: window.getComputedStyle(document.getElementById('pfHeightMetricWrap')).display === 'none'
     }));
-    assert(impState.impVisible && impState.metricHidden && impState.ft === '5' && impState.inc === '9', `Expected 175cm -> 5 ft 9 in (and metric wrap hidden), got ${JSON.stringify(impState)}`);
-    assert.strictEqual(impState.weightUnit, 'lbs', 'Weight unit switches to lbs in Imperial');
+    assert(impState.impVisible && impState.metricHidden, 'cm box must be completely hidden and ft/in box visible in Imperial mode');
+    assert(impState.ft === '5' && impState.inc === '10', `Expected 178cm -> 5 ft 10 in, got ${impState.ft}ft ${impState.inc}in`);
+    assert.strictEqual(impState.weightUnit, 'lbs', 'Weight unit switches to lbs');
+    console.log(`  [PASS] Imperial toggle hides cm & converts to ${impState.ft}ft ${impState.inc}in, ${impState.weight}lbs (target ${impState.targetWeight}lbs)`);
+
+    // 4. Switch back & Save Profile
     await page.click('#unitSwitch [data-unit="Metric"]');
     await new Promise(r => setTimeout(r, 150));
-    console.log(`  [PASS] Metric (175cm) <-> Imperial (${impState.ft}ft ${impState.inc}in, ${impState.weightUnit}) conversion verified`);
-
-    // 6. Verify redundant #pfActivitySelect is removed & manual Creatine input works
-    const hasActivityDuplicate = await page.evaluate(() => !!document.getElementById('pfActivitySelect'));
-    assert.strictEqual(hasActivityDuplicate, false, 'Redundant pfActivitySelect should be consolidated into pfDaysSelect');
-    await page.$eval('#pfCreatineGramsInput', el => {
-      el.value = '8';
-      el.dispatchEvent(new Event('input'));
-    });
-
-    // 7. Save Profile and confirm persisted BMI/BMR/TDEE/Age/Gender/Creatine in localStorage
     await page.click('#saveProfileBtn');
     await new Promise(r => setTimeout(r, 250));
     const savedProf = await page.evaluate(() => JSON.parse(localStorage.getItem('ff_profile') || '{}'));
-    assert.strictEqual(savedProf.gender, 'female', 'Gender persisted in ff_profile');
-    assert.strictEqual(savedProf.creatineGrams, 8, 'Manual creatine grams (8g) persisted cleanly');
-    assert(savedProf.bmi > 20 && savedProf.bmr > 900 && savedProf.tdee > 1200, 'BMI, BMR, and TDEE persisted in ff_profile');
+    assert(savedProf.targetWKg >= 74.5 && savedProf.targetWKg <= 75.5, `Target weight (~75kg) persisted in ff_profile, got ${savedProf.targetWKg}`);
     assert.strictEqual(pageErrors.length, 0, `Expected 0 page errors, got: ${pageErrors.join('; ')}`);
-    console.log('  [PASS] Consolidated activity selector, manual creatine quantity (8g), BMI, BMR, TDEE, and AI macros saved cleanly');
+    console.log('  [PASS] Profile saved cleanly with 0 runtime errors');
 
     console.log('\n======================================================');
-    console.log('✅ ALL PROFILE AUTO-CALCULATION TESTS PASSED!');
+    console.log('✅ ALL PROFILE BIOMETRICS, TARGET WEIGHT & CALCULATE TESTS PASSED!');
     console.log('======================================================\n');
   } finally {
     await browser.close();
