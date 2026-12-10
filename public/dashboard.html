@@ -432,10 +432,10 @@
         <div class="dash-image3-header-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin:22px 0 18px;">
           <div>
             <h1 style="font-size:1.85rem;font-weight:900;color:var(--ff-text-primary);margin:0 0 4px;letter-spacing:-.03em;" id="dashImage3Greeting">
-              Good Morning, Utkarsh!
+              Welcome back!
             </h1>
             <p style="font-size:.88rem;color:var(--ff-text-secondary);margin:0;" id="dashImage3DateSub">
-              Thursday, Oct 24, 2026 &bull; Ready to crush today's fitness goals?
+              Ready to crush today's fitness goals?
             </p>
           </div>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -569,7 +569,7 @@
             <div class="card-heading-v2" style="margin-bottom:12px;">
               <div>
                 <h3 style="font-size:1.05rem;font-weight:800;color:var(--ff-text-primary);margin:0;">Calorie Intake vs Goal</h3>
-                <span style="font-size:.75rem;color:var(--ff-text-secondary);">Oct 14 &ndash; 20 &bull; Daily Tracking</span>
+                <span style="font-size:.75rem;color:var(--ff-text-secondary);" id="dashCalChartRange">Last 7 days &bull; Daily Tracking</span>
               </div>
               <div style="display:flex;align-items:center;gap:12px;font-size:.74rem;font-weight:700;">
                 <span style="display:flex;align-items:center;gap:5px;color:var(--ff-text-secondary);"><span style="width:9px;height:9px;border-radius:2px;background:#2563eb;"></span>Intake</span>
@@ -578,10 +578,10 @@
             </div>
 
             <!-- Dual Bars SVG Container -->
-            <div style="position:relative;height:160px;margin:14px 0 6px;">
-              <!-- Target baseline line (2,200 kcal) -->
+            <div style="position:relative;height:160px;margin:14px 0 6px;" id="dashCalChart">
+              <!-- Target baseline line -->
               <div style="position:absolute;top:22%;left:0;right:0;border-top:1px dashed rgba(22,199,154,0.5);display:flex;justify-content:flex-end;">
-                <span style="font-size:.68rem;color:var(--glass-accent-mint);background:rgba(22,199,154,0.12);padding:1px 6px;border-radius:4px;font-weight:700;">Goal: 2,200 kcal</span>
+                <span style="font-size:.68rem;color:var(--glass-accent-mint);background:rgba(22,199,154,0.12);padding:1px 6px;border-radius:4px;font-weight:700;" id="dashCalGoalLabel">Goal</span>
               </div>
 
               <!-- 7 Days Dual Bars -->
@@ -653,8 +653,8 @@
             </div>
 
             <div style="display:flex;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--ff-glass-border-subtle);font-size:0.78rem;color:var(--ff-text-secondary);">
-              <span>Daily Avg: <b style="color:var(--ff-text-primary);">2,028 kcal</b></span>
-              <span style="color:#16c79a;font-weight:700;">Target Adherence: 94%</span>
+              <span>Daily Avg: <b style="color:var(--ff-text-primary);" id="dashCalAvg">—</b></span>
+              <span style="color:#16c79a;font-weight:700;" id="dashCalAdherence">No logged days yet</span>
             </div>
           </div>
 
@@ -717,7 +717,7 @@
 
             <!-- 3D Model with Floating Callouts -->
             <div style="position:relative;display:flex;align-items:center;justify-content:center;padding:10px 0;min-height:165px;">
-              <img src="images/fitfuel-3d-male-body.png" alt="3D Male Anatomy Body Composition" style="height:155px;width:auto;object-fit:contain;filter:drop-shadow(0 6px 16px rgba(37,99,235,0.2));transition:transform .2s ease;" class="body-comp-figure">
+              <img loading="lazy" decoding="async" src="images/fitfuel-3d-male-body.png" alt="3D Male Anatomy Body Composition" style="height:155px;width:auto;object-fit:contain;filter:drop-shadow(0 6px 16px rgba(37,99,235,0.2));transition:transform .2s ease;" class="body-comp-figure">
               
               <!-- Floating Callout 1 (Left): Body Fat -->
               <div style="position:absolute;top:10px;left:0;background:var(--glass-surface-subtle);backdrop-filter:blur(8px);border:1px solid var(--glass-border-subtle);border-radius:10px;padding:6px 10px;box-shadow:0 4px 12px rgba(0,0,0,0.04);max-width:115px;">
@@ -1203,8 +1203,8 @@
             </div>
 
             <div class="workout-feature" id="dashWorkoutFeature" data-title="Daily Workout Session">
-              <img src="images/fitfuel-workout-action.jpg" alt="FitFuel Workout Action" id="dashWorkoutImg" class="workout-feature-img" style="pointer-events:none;">
-              <img src="https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/videos/1459-rR0LJzx.gif" alt="Live Exercise Movement Demo" id="dashWorkoutGif" class="workout-feature-gif" style="display:none;pointer-events:none;">
+              <img loading="lazy" decoding="async" src="images/fitfuel-workout-action.jpg" alt="FitFuel Workout Action" id="dashWorkoutImg" class="workout-feature-img" style="pointer-events:none;">
+              <img loading="lazy" decoding="async" src="https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/videos/1459-rR0LJzx.gif" alt="Live Exercise Movement Demo" id="dashWorkoutGif" class="workout-feature-gif" style="display:none;pointer-events:none;">
               
               <!-- Floating Interactive Demo Toggle -->
               <button type="button" class="workout-demo-toggle-btn" id="dashWorkoutDemoToggleBtn" title="Toggle Live Exercise Movement GIF">
@@ -1264,13 +1264,13 @@
                 20 Slots / Cohort
               </span>
               <button type="button" class="solid-button small floating-beta-feedback-btn" id="closedBetaShareFeedbackBtn" data-feature-id="general" onclick="if(typeof openBetaFeedbackModal==='function')openBetaFeedbackModal('general');" style="background:#f59e0b;color:#09090b;font-weight:800;font-size:0.75rem;padding:5px 12px;border-radius:8px;display:inline-flex;align-items:center;gap:4px;">
-                💬 Share Beta Feedback
+                Share Beta Feedback
               </button>
               <button type="button" class="solid-button small" id="closedBetaAdminShortcutBtn" onclick="if(typeof switchView==='function'){window.isBetaDemoAdminMode=true;switchView('admin');setTimeout(()=>$('#adminTabBetaTesters')?.click(),100);}" style="background:#2563eb;color:#fff;font-weight:800;font-size:0.75rem;padding:5px 12px;border-radius:8px;">
-                🛡️ Admin Quick View
+                Admin Quick View
               </button>
               <a href="/app/admin/beta-approvals" class="solid-button small" id="closedBetaAdminApprovalsLink" style="background:#a855f7;color:#fff;font-weight:800;font-size:0.75rem;padding:5px 12px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
-                ⚙️ Approvals Dashboard ↗
+                Approvals Dashboard
               </a>
             </div>
           </div>
@@ -1747,7 +1747,7 @@
                   <span class="ba-slot-status-badge awaiting" id="baBadgeFront">Awaiting</span>
                 </div>
                 <div class="ba-photo-preview-wrap">
-                  <img id="baImgFront" class="ba-slot-preview-img" style="display:none;" alt="Front view preview">
+                  <img loading="lazy" decoding="async" id="baImgFront" class="ba-slot-preview-img" style="display:none;" alt="Front view preview">
                   <div class="ba-photo-placeholder" id="baPlaceholderFront">
                     <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="7" r="4"/><path d="M5.5 21v-2a6.5 6.5 0 0 1 13 0v2"/></svg>
                     <span>Full Body Front</span>
@@ -1774,7 +1774,7 @@
                   <span class="ba-slot-status-badge awaiting" id="baBadgeBack">Awaiting</span>
                 </div>
                 <div class="ba-photo-preview-wrap">
-                  <img id="baImgBack" class="ba-slot-preview-img" style="display:none;" alt="Back view preview">
+                  <img loading="lazy" decoding="async" id="baImgBack" class="ba-slot-preview-img" style="display:none;" alt="Back view preview">
                   <div class="ba-photo-placeholder" id="baPlaceholderBack">
                     <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="7" r="4"/><path d="M5.5 21v-2a6.5 6.5 0 0 1 13 0v2"/><path d="M12 11v6"/></svg>
                     <span>Full Body Posterior</span>
@@ -1801,7 +1801,7 @@
                   <span class="ba-slot-status-badge awaiting" id="baBadgeLeft">Awaiting</span>
                 </div>
                 <div class="ba-photo-preview-wrap">
-                  <img id="baImgLeft" class="ba-slot-preview-img" style="display:none;" alt="Left profile preview">
+                  <img loading="lazy" decoding="async" id="baImgLeft" class="ba-slot-preview-img" style="display:none;" alt="Left profile preview">
                   <div class="ba-photo-placeholder" id="baPlaceholderLeft">
                     <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="7" r="4"/><path d="M6 21v-3a5 5 0 0 1 9-2v5"/></svg>
                     <span>Left Lateral Profile</span>
@@ -1828,7 +1828,7 @@
                   <span class="ba-slot-status-badge awaiting" id="baBadgeRight">Awaiting</span>
                 </div>
                 <div class="ba-photo-preview-wrap">
-                  <img id="baImgRight" class="ba-slot-preview-img" style="display:none;" alt="Right profile preview">
+                  <img loading="lazy" decoding="async" id="baImgRight" class="ba-slot-preview-img" style="display:none;" alt="Right profile preview">
                   <div class="ba-photo-placeholder" id="baPlaceholderRight">
                     <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="14" cy="7" r="4"/><path d="M9 21v-5a5 5 0 0 1 9 2v3"/></svg>
                     <span>Right Lateral Profile</span>
@@ -1874,28 +1874,28 @@
               <div class="ba-review-thumb-card">
                 <span class="ba-review-thumb-label">Front View</span>
                 <div class="ba-review-thumb-box">
-                  <img id="baReviewFront" class="ba-review-img" alt="Front review">
+                  <img loading="lazy" decoding="async" id="baReviewFront" class="ba-review-img" alt="Front review">
                 </div>
                 <button type="button" class="ba-review-retake-btn" data-slot="front">Replace</button>
               </div>
               <div class="ba-review-thumb-card">
                 <span class="ba-review-thumb-label">Back View</span>
                 <div class="ba-review-thumb-box">
-                  <img id="baReviewBack" class="ba-review-img" alt="Back review">
+                  <img loading="lazy" decoding="async" id="baReviewBack" class="ba-review-img" alt="Back review">
                 </div>
                 <button type="button" class="ba-review-retake-btn" data-slot="back">Replace</button>
               </div>
               <div class="ba-review-thumb-card">
                 <span class="ba-review-thumb-label">Left Profile</span>
                 <div class="ba-review-thumb-box">
-                  <img id="baReviewLeft" class="ba-review-img" alt="Left review">
+                  <img loading="lazy" decoding="async" id="baReviewLeft" class="ba-review-img" alt="Left review">
                 </div>
                 <button type="button" class="ba-review-retake-btn" data-slot="left">Replace</button>
               </div>
               <div class="ba-review-thumb-card">
                 <span class="ba-review-thumb-label">Right Profile</span>
                 <div class="ba-review-thumb-box">
-                  <img id="baReviewRight" class="ba-review-img" alt="Right review">
+                  <img loading="lazy" decoding="async" id="baReviewRight" class="ba-review-img" alt="Right review">
                 </div>
                 <button type="button" class="ba-review-retake-btn" data-slot="right">Replace</button>
               </div>
@@ -3422,7 +3422,7 @@
             <!-- FIXED TOP SECTION -->
             <div class="ai-coach-top-section">
               <div class="panel ai-coach-header-card">
-                <img src="images/fitfuel-coach-avatar.png" alt="FitFuel Coach" class="ai-coach-avatar-lg">
+                <img loading="lazy" decoding="async" src="images/fitfuel-coach-avatar.png" alt="FitFuel Coach" class="ai-coach-avatar-lg">
                 <div class="ai-coach-header-info">
                   <h2>
                     FitFuel AI Coach
@@ -3449,7 +3449,7 @@
               <!-- Bot Welcome Message -->
               <div class="ai-msg bot" style="background:var(--glass-surface-subtle);border:1px solid var(--glass-border-subtle);border-radius:18px;padding:14px 18px;box-shadow:0 4px 16px rgba(47,73,117,0.05);">
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                  <img src="images/fitfuel-coach-avatar.png" alt="Coach" style="width:24px;height:24px;border-radius:50%;">
+                  <img loading="lazy" decoding="async" src="images/fitfuel-coach-avatar.png" alt="Coach" style="width:24px;height:24px;border-radius:50%;">
                   <b style="font-size:0.86rem;color:var(--ff-text-primary);">FitFuel AI Coach</b>
                   <span style="font-size:0.7rem;color:var(--ff-emerald);font-weight:700;">ACTIVE</span>
                 </div>
@@ -3488,7 +3488,7 @@
             <div class="ai-coach-composer-area">
               <!-- In-Chat Attached Image Preview Pill -->
               <div class="coach-selected-image-bar" id="coachSelectedImagePreviewBar" style="display:none;margin-top:4px;">
-                <img id="coachSelectedImageThumb" class="coach-attached-thumb" src="" alt="Photo preview">
+                <img loading="lazy" decoding="async" id="coachSelectedImageThumb" class="coach-attached-thumb" src="" alt="Photo preview">
                 <div style="flex:1;">
                   <b style="font-size:0.82rem;color:var(--ff-text-primary);display:block;">Photo Attached for AI Analysis</b>
                   <span style="font-size:0.74rem;color:var(--ff-text-secondary);">Coach will visually analyze meals, exercise form, or physique</span>
@@ -3531,7 +3531,7 @@
           <div class="ai-coach-sidebar-col">
             <!-- Center Coach Visual & Voice Trigger (Image 2) -->
             <div class="ai-coach-visual-card">
-              <img src="images/fitfuel-coach-hero.png" alt="FitFuel Coach Hero" class="ai-coach-hero-img">
+              <img loading="lazy" decoding="async" src="images/fitfuel-coach-hero.png" alt="FitFuel Coach Hero" class="ai-coach-hero-img">
               <div class="ai-coach-speech-bubble" id="coachVisualBubble">
                 I'm ready for your next workout!
               </div>
@@ -3619,7 +3619,7 @@
         <!-- Floating Feedback Button for Trainer Chat -->
         <div class="floating-beta-feedback-wrap" style="position:fixed;bottom:24px;right:24px;z-index:99;">
           <button type="button" class="floating-beta-feedback-btn" id="betaFeedbackFloatBtn_trainerChat" data-feature-id="trainerChat" style="background:#f59e0b;color:#09090b;font-weight:800;padding:10px 18px;border-radius:999px;border:none;box-shadow:0 6px 20px rgba(245,158,11,0.45);cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:0.88rem;transition:all 0.2s;">
-            💬 Share Beta Feedback
+            Share Beta Feedback
           </button>
         </div>
       </section>
@@ -3661,7 +3661,7 @@
             </div>
             <!-- High-Res Athlete Hero Illustration -->
             <div style="display:flex;align-items:center;justify-content:center;position:relative;">
-              <img src="images/fitfuel-athlete-hero.png" alt="Activity & Movement Athlete" style="height:150px;width:auto;object-fit:contain;filter:drop-shadow(0 8px 20px rgba(37,99,235,0.25));">
+              <img loading="lazy" decoding="async" src="images/fitfuel-athlete-hero.png" alt="Activity & Movement Athlete" style="height:150px;width:auto;object-fit:contain;filter:drop-shadow(0 8px 20px rgba(37,99,235,0.25));">
             </div>
           </div>
         </div>
@@ -4481,15 +4481,6 @@
     </svg>
     <span>Nutrition</span>
   </button>
-  <button type="button" class="mobile-nav-btn" data-view="exercise-library" id="mobNavExercises" aria-label="Workouts">
-      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"></path>
-        <path d="m2.5 21.5 1.4-1.4"></path><path d="m20.1 3.9 1.4-1.4"></path>
-        <path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"></path>
-        <path d="m9.6 14.4 4.8-4.8"></path>
-      </svg>
-      <span>Workouts</span>
-    </button>
   <button type="button" class="mobile-nav-btn" id="mobNavMore" aria-label="More Features & Menu">
     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle><circle cx="5" cy="12" r="1.5"></circle>
@@ -5245,7 +5236,7 @@
         </div>
       </div>
 
-      <img id="camImagePreview" class="cam-preview-image" style="display:none;" alt="Meal photo preview">
+      <img loading="lazy" decoding="async" id="camImagePreview" class="cam-preview-image" style="display:none;" alt="Meal photo preview">
       <div style="display:flex;justify-content:flex-end;">
         <button type="button" class="outline-button small" id="camRetakeBtn" style="display:none;margin-top:8px;font-size:0.78rem;padding:5px 12px;">Retake / Change Photo</button>
       </div>
@@ -5274,7 +5265,7 @@
     <!-- Step 3: Result, Manual Adjustment & AI Quantity Advice -->
     <div id="camStep3" style="display:none;">
       <div style="display:flex;align-items:center;gap:12px;padding:12px;background:var(--glass-surface-subtle,#f5f8f3);border:1px solid var(--glass-border,#bfdbfe);border-radius:12px;margin-bottom:12px;">
-        <img id="camResultThumb" style="width:58px;height:58px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="Food">
+        <img loading="lazy" decoding="async" id="camResultThumb" style="width:58px;height:58px;border-radius:10px;object-fit:cover;flex-shrink:0;" alt="Food">
         <div style="flex:1;min-width:0;">
           <b style="color:var(--glass-text-primary);font-size:1.02rem;display:block;" id="camResultName">Food Detected</b>
           <p style="color:var(--glass-text-secondary);font-size:.82rem;margin-top:2px;" id="camResultMacros">0 kcal &bull; 0g P &bull; 0g C &bull; 0g F</p>
@@ -5333,7 +5324,7 @@
       <div id="camQuantityAdvisorBox" style="margin-top:10px;"></div>
 
       <div style="margin-top:16px;display:flex;gap:10px;">
-        <button type="button" class="outline-button" id="camRetakeBtn" style="flex:1;">Retake</button>
+        <button type="button" class="outline-button" id="camRetakeBtn2" style="flex:1;">Retake</button>
         <button type="button" class="solid-button" id="camConfirmAddBtn" style="flex:2;">Add to Food Log</button>
       </div>
     </div>
@@ -5477,7 +5468,7 @@
   <!-- Floating Launcher Button with Modern FitFuel AI Emblem (No Emojis) -->
   <div class="floating-ai-launcher" id="floatingAiLauncher" title="Ask FitFuel AI Assistant">
     <div class="floating-ai-pulse-ring"></div>
-    <img src="images/fitfuel-ai-logo.svg" alt="FitFuel AI Brand Mark" class="floating-ai-robot-img" id="floatingAiAvatarImg">
+    <img loading="lazy" decoding="async" src="images/fitfuel-ai-logo.svg" alt="FitFuel AI Brand Mark" class="floating-ai-robot-img" id="floatingAiAvatarImg">
     <span class="floating-ai-badge" id="floatingAiBadge">1</span>
   </div>
 
@@ -5486,7 +5477,7 @@
     <!-- Panel Header -->
     <div class="floating-panel-header">
       <div class="floating-panel-bot-identity">
-        <img src="images/fitfuel-ai-logo.svg" alt="FitFuel AI Brand" class="floating-panel-bot-avatar">
+        <img loading="lazy" decoding="async" src="images/fitfuel-ai-logo.svg" alt="FitFuel AI Brand" class="floating-panel-bot-avatar">
         <div>
           <h4 class="floating-panel-bot-title">FitFuel Assistant</h4>
           <span class="floating-panel-bot-status">
@@ -5626,7 +5617,7 @@
       <button class="close-btn" data-close>&times;</button>
     </div>
     <div style="display:flex;align-items:center;gap:16px;background:rgba(207,229,255,0.25);border:1px solid var(--glass-border-subtle);border-radius:16px;padding:14px;margin-bottom:16px;">
-      <img src="images/fitfuel-meal-bowl.png" alt="Meal Bowl" style="width:70px;height:70px;object-fit:cover;border-radius:12px;">
+      <img loading="lazy" decoding="async" src="images/fitfuel-meal-bowl.png" alt="Meal Bowl" style="width:70px;height:70px;object-fit:cover;border-radius:12px;">
       <div>
         <b style="font-size:0.95rem;color:var(--ff-text-primary);display:block;">Precision Macro AI Estimator</b>
         <span style="font-size:0.8rem;color:var(--ff-text-secondary);line-height:1.4;display:block;margin-top:2px;">
@@ -5721,7 +5712,7 @@
 
     <!-- Intro Banner -->
     <div style="display:flex;align-items:center;gap:16px;background:rgba(207,229,255,0.25);border:1px solid rgba(37,99,235,0.2);border-radius:16px;padding:14px;margin-bottom:16px;">
-      <img src="images/fitfuel-3d-male-body.png" alt="Body Composition" style="width:60px;height:105px;object-fit:contain;flex-shrink:0;">
+      <img loading="lazy" decoding="async" src="images/fitfuel-3d-male-body.png" alt="Body Composition" style="width:60px;height:105px;object-fit:contain;flex-shrink:0;">
       <div>
         <b style="font-size:0.95rem;color:var(--ff-text-primary);display:block;">4-Dimensional Multi-Angle Scan &amp; Goal Timeline</b>
         <span style="font-size:0.8rem;color:var(--ff-text-secondary);display:block;margin-top:3px;line-height:1.45;">
@@ -5811,7 +5802,7 @@
             <span class="body-comp-slot-badge" id="badge-front">Awaiting</span>
           </div>
           <div class="body-comp-slot-preview-wrap">
-            <img id="preview-front" class="body-comp-slot-img" style="display:none;" alt="Front body photo">
+            <img loading="lazy" decoding="async" id="preview-front" class="body-comp-slot-img" style="display:none;" alt="Front body photo">
             <div id="icon-front" class="body-comp-slot-placeholder-icon">
               <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="7" r="4"/><path d="M5.5 21v-2a6.5 6.5 0 0 1 13 0v2"/></svg>
               <span style="font-size:0.7rem;font-weight:700;">Front View</span>
@@ -5837,7 +5828,7 @@
             <span class="body-comp-slot-badge" id="badge-back">Awaiting</span>
           </div>
           <div class="body-comp-slot-preview-wrap">
-            <img id="preview-back" class="body-comp-slot-img" style="display:none;" alt="Back body photo">
+            <img loading="lazy" decoding="async" id="preview-back" class="body-comp-slot-img" style="display:none;" alt="Back body photo">
             <div id="icon-back" class="body-comp-slot-placeholder-icon">
               <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="7" r="4"/><path d="M5.5 21v-2a6.5 6.5 0 0 1 13 0v2"/><path d="M12 11v6"/></svg>
               <span style="font-size:0.7rem;font-weight:700;">Back View</span>
@@ -5863,7 +5854,7 @@
             <span class="body-comp-slot-badge" id="badge-left">Awaiting</span>
           </div>
           <div class="body-comp-slot-preview-wrap">
-            <img id="preview-left" class="body-comp-slot-img" style="display:none;" alt="Left side body photo">
+            <img loading="lazy" decoding="async" id="preview-left" class="body-comp-slot-img" style="display:none;" alt="Left side body photo">
             <div id="icon-left" class="body-comp-slot-placeholder-icon">
               <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="7" r="4"/><path d="M6 21v-3a5 5 0 0 1 9-2v5"/></svg>
               <span style="font-size:0.7rem;font-weight:700;">Left Profile</span>
@@ -5889,7 +5880,7 @@
             <span class="body-comp-slot-badge" id="badge-right">Awaiting</span>
           </div>
           <div class="body-comp-slot-preview-wrap">
-            <img id="preview-right" class="body-comp-slot-img" style="display:none;" alt="Right side body photo">
+            <img loading="lazy" decoding="async" id="preview-right" class="body-comp-slot-img" style="display:none;" alt="Right side body photo">
             <div id="icon-right" class="body-comp-slot-placeholder-icon">
               <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="14" cy="7" r="4"/><path d="M9 21v-5a5 5 0 0 1 9 2v3"/></svg>
               <span style="font-size:0.7rem;font-weight:700;">Right Profile</span>
@@ -6061,7 +6052,7 @@
       <button class="close-btn" data-close style="color:#ffffff;background:none;border:none;font-size:1.5rem;cursor:pointer;">&times;</button>
     </div>
     <div style="margin:10px auto 20px;">
-      <img src="images/fitfuel-ai-logo.svg" alt="FitFuel Voice AI" style="width:90px;height:90px;border-radius:50%;object-fit:cover;border:3px solid #16C79A;box-shadow:0 0 30px rgba(22,199,154,0.6);">
+      <img loading="lazy" decoding="async" src="images/fitfuel-ai-logo.svg" alt="FitFuel Voice AI" style="width:90px;height:90px;border-radius:50%;object-fit:cover;border:3px solid #16C79A;box-shadow:0 0 30px rgba(22,199,154,0.6);">
     </div>
     <h3 style="font-size:1.3rem;margin:0 0 6px;color:#ffffff;">Interactive Voice Session</h3>
     <p style="color:#94a3b8;font-size:0.84rem;margin:0 0 20px;" id="voiceStatusText">
@@ -6087,7 +6078,7 @@
       <button class="close-btn" data-close style="color:#f0f7ed;font-size:1.6rem;background:transparent;border:none;cursor:pointer;">&times;</button>
     </div>
     <div style="display:flex;align-items:center;justify-content:center;background:#0b1329;border-radius:12px;overflow:hidden;padding:8px;">
-      <img id="lightboxImage" src="" alt="Full preview" style="max-width:100%;max-height:75vh;object-fit:contain;border-radius:8px;display:block;">
+      <img loading="lazy" decoding="async" id="lightboxImage" src="" alt="Full preview" style="max-width:100%;max-height:75vh;object-fit:contain;border-radius:8px;display:block;">
     </div>
   </div>
 </div>

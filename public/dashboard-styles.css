@@ -13463,3 +13463,24 @@ html.dark .ff-export-panel,
   color: #b91c1c; font-size: 0.85rem; line-height: 1.45;
 }
 html.dark #authError, [data-theme="dark"] #authError { color: #fca5a5; background: rgba(220, 38, 38, 0.14); }
+
+/* ===== Post-login redesign layer (master audit) =====
+   Restrained surfaces, consistent radii, no duplicate greeting.
+   DOM contracts preserved: only presentation properties overridden. */
+/* Page title is #dashImage3Greeting in Today view; topbar h1 duplicates it */
+#userGreeting { display: none !important; }
+/* Fixed-attachment mesh background forces full repaints on scroll */
+body { background-attachment: scroll !important; }
+/* Card restraint: moderate radius, soft single shadow */
+.panel, .metric-card-v2 {
+  border-radius: 14px !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.07), 0 4px 14px rgba(15, 23, 42, 0.04) !important;
+}
+.modal-card { border-radius: 16px !important; }
+/* Sidebar links: consistent radius, no heavy glow on active */
+.primary-nav .nav-link { border-radius: 10px; }
+.primary-nav .nav-link.selected { box-shadow: none !important; }
+/* Primary buttons: consistent radius, flat */
+.solid-button { border-radius: 10px; box-shadow: none; }
+/* Section headings: tighter tracking for hierarchy */
+.page-content h1, .page-content h2 { letter-spacing: -0.02em; }

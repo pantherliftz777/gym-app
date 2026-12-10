@@ -238,6 +238,45 @@ async function saveState(userId, state) {
     }
     await db.batch(statements);
   }
+  // Weights + completed workouts: the client patches these keys on every
+  // change (store.set), so persist them like log/custom. Previously these
+  // keys were silently dropped and cloud boot wiped local history.
+  if (state.weights !== undefined && Array.isArray(state.weights)) {
+    const statements = [{ sql: 'DELETE FROM weights WHERE user_id=?', args: [userId] }];
+    for (const w of state.weights.slice(-500)) {
+      const wk = Number(w && (w.wKg !== undefined ? w.wKg : w.w_kg));
+      if (!w || !w.date || !Number.isFinite(wk)) continue;
+      statements.push({
+        sql: 'INSERT INTO weights(user_id,date,w_kg) VALUES(?,?,?)',
+        args: [userId, String(w.date), wk]
+      });
+    }
+    await db.batch(statements);
+  }
+  if (state.workoutsDone !== undefined && Array.isArray(state.workoutsDone)) {
+    const statements = [{ sql: 'DELETE FROM workouts_done WHERE user_id=?', args: [userId] }];
+    for (const w of state.workoutsDone.slice(-1000)) {
+      if (!w || !w.name || !w.date) continue;
+      statements.push({
+        sql: 'INSERT INTO workouts_done(user_id,date,name,created) VALUES(?,?,?,?)',
+        args: [userId, String(w.date), String(w.name), Number(w.at) || Date.now()]
+      });
+    }
+    await db.batch(statements);
+  }
+  if (state.activeChallenge !== undefined || state.activeChallengePlan !== undefined) {
+    const chal = state.activeChallenge !== undefined ? state.activeChallenge : state.activeChallengePlan;
+    try {
+      const existing = await db.get('SELECT data FROM settings WHERE user_id=?', [userId]);
+      let sett = {};
+      try { sett = existing ? JSON.parse(existing.data || '{}') : {}; } catch (e) { sett = {}; }
+      sett.activeChallenge = chal || null;
+      await db.run(
+        'INSERT INTO settings(user_id,data,updated) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated=excluded.updated',
+        [userId, JSON.stringify(sett), Date.now()]
+      );
+    } catch (e) {}
+  }
 }
 
 async function loadState(userId) {
@@ -260,10 +299,14 @@ async function loadState(userId) {
   const weights = weightRows.map(r => ({ date: r.date, wKg: r.w_kg })).reverse();
   const workouts = woRows.map(r => ({ date: r.date, name: r.name })).reverse();
 
+  let settingsObj = null;
+  try { settingsObj = settRow ? JSON.parse(settRow.data) : null; } catch (e) {}
+
   return {
     profile: profRow ? JSON.parse(profRow.data) : null,
     plan: planRow ? JSON.parse(planRow.data) : null,
-    settings: settRow ? JSON.parse(settRow.data) : null,
+    settings: settingsObj,
+    activeChallenge: settingsObj && settingsObj.activeChallenge ? settingsObj.activeChallenge : null,
     water: waterRow ? { date: waterRow.date, ml: waterRow.ml } : null,
     log, custom, weights, workouts
   };

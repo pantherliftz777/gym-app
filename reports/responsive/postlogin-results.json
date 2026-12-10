@@ -1,0 +1,83 @@
+[
+  {
+    "viewport": "320x700",
+    "overflow": false,
+    "scrollW": 320,
+    "clientW": 320,
+    "bottomNavVisible": true,
+    "mobBtns": 4,
+    "pageErrors": []
+  },
+  {
+    "viewport": "360x800",
+    "overflow": false,
+    "scrollW": 360,
+    "clientW": 360,
+    "bottomNavVisible": true,
+    "mobBtns": 4,
+    "pageErrors": []
+  },
+  {
+    "viewport": "390x844",
+    "overflow": false,
+    "scrollW": 390,
+    "clientW": 390,
+    "bottomNavVisible": true,
+    "mobBtns": 4,
+    "pageErrors": []
+  },
+  {
+    "viewport": "430x932",
+    "overflow": false,
+    "scrollW": 430,
+    "clientW": 430,
+    "bottomNavVisible": true,
+    "mobBtns": 4,
+    "pageErrors": []
+  },
+  {
+    "viewport": "768x1024",
+    "overflow": false,
+    "scrollW": 768,
+    "clientW": 768,
+    "bottomNavVisible": true,
+    "mobBtns": 4,
+    "pageErrors": []
+  },
+  {
+    "viewport": "1024x768",
+    "overflow": false,
+    "scrollW": 1024,
+    "clientW": 1024,
+    "bottomNavVisible": false,
+    "mobBtns": 4,
+    "pageErrors": []
+  },
+  {
+    "viewport": "1366x768",
+    "overflow": false,
+    "scrollW": 1366,
+    "clientW": 1366,
+    "bottomNavVisible": false,
+    "mobBtns": 4,
+    "pageErrors": []
+  },
+  {
+    "viewport": "1440x900",
+    "overflow": false,
+    "scrollW": 1440,
+    "clientW": 1440,
+    "bottomNavVisible": false,
+    "mobBtns": 4,
+    "pageErrors": []
+  },
+  {
+    "viewport": "1920x1080",
+    "overflow": false,
+    "scrollW": 1920,
+    "clientW": 1920,
+    "bottomNavVisible": false,
+    "mobBtns": 4,
+    "pageErrors": []
+  }
+]

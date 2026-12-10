@@ -130,14 +130,21 @@ function applyUserCloudState(user, st = {}) {
   custom = (st && Array.isArray(st.custom)) ? st.custom : [];
   store.set('custom', custom, false);
 
-  workoutsDone = (st && Array.isArray(st.workouts)) ? st.workouts : [];
+  // Never wipe local history with an empty server array: older accounts
+  // (saved before server-side weights/workouts sync existed) have [] on the
+  // server but real local data. Only adopt server arrays when non-empty.
+  const serverWorkouts = (st && Array.isArray(st.workouts)) ? st.workouts : null;
+  if (serverWorkouts && serverWorkouts.length) workoutsDone = serverWorkouts;
   store.set('workoutsDone', workoutsDone, false);
 
-  activeChallengePlan = (st && st.activeChallenge) ? st.activeChallenge : null;
-  if (activeChallengePlan) store.set('activeChallengePlan', activeChallengePlan, false);
-  else store.del('activeChallengePlan');
+  if (st && st.activeChallenge) {
+    activeChallengePlan = st.activeChallenge;
+    store.set('activeChallengePlan', activeChallengePlan, false);
+  }
+  // else: keep the locally stored active challenge plan untouched
 
-  weightLog = (st && Array.isArray(st.weights)) ? st.weights : [];
+  const serverWeights = (st && Array.isArray(st.weights)) ? st.weights : null;
+  if (serverWeights && serverWeights.length) weightLog = serverWeights;
   store.set('weights', weightLog, false);
 
   plan = (st && st.plan) ? st.plan : null;
@@ -2403,31 +2410,37 @@ function renderDashboard() {
   updateAiDailyVerification(entries, totalKcal, goalKcal, totalP, profile.p || 165, waterMl);
 
   // Update Image 3 Dashboard Elements
-  const userName = profile.name || 'Utkarsh';
-  if ($('#dashImage3Greeting')) $('#dashImage3Greeting').textContent = `Good Morning, ${userName}!`;
+  const userName = profile.name || (session && session.name) || 'there';
+  const greetHours = new Date().getHours();
+  const greetPeriod = greetHours < 12 ? 'Good Morning' : greetHours < 17 ? 'Good Afternoon' : 'Good Evening';
+  if ($('#dashImage3Greeting')) $('#dashImage3Greeting').textContent = `${greetPeriod}, ${userName}!`;
+  if ($('#dashImage3DateSub')) {
+    const dateStr = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+    $('#dashImage3DateSub').textContent = `${dateStr} \u2022 Ready to crush today\u2019s fitness goals?`;
+  }
 
-  // Image 3 Metric 1: Calories (1,850 / 2,200 kcal, 84%)
-  const displayKcal = totalKcal || 1850;
-  const displayGoal = goalKcal || 2200;
-  const displayPct = totalKcal ? pct : 84;
+  // Image 3 Metric 1: Calories — real logged totals only (no demo fallbacks)
+  const displayKcal = totalKcal || 0;
+  const displayGoal = goalKcal || 0;
+  const displayPct = displayGoal ? Math.min(100, Math.round((displayKcal / displayGoal) * 100)) : 0;
   const displayLeft = Math.max(0, displayGoal - displayKcal);
   if ($('#metricV2CalVal')) $('#metricV2CalVal').textContent = displayKcal.toLocaleString();
   if ($('#metricV2CalSub')) $('#metricV2CalSub').textContent = `${displayLeft.toLocaleString()} kcal remaining`;
   if ($('#metricV2CalPct')) $('#metricV2CalPct').textContent = displayPct + '%';
   if ($('#metricV2CalCircle')) $('#metricV2CalCircle').setAttribute('stroke-dasharray', `${displayPct}, 100`);
 
-  // Image 3 Metric 2: Protein (120 / 180 g, 67%)
-  const displayP = totalP || 120;
-  const displayPGoal = profile.p || 180;
-  const displayPPct = Math.min(100, Math.round((displayP / displayPGoal) * 100));
+  // Image 3 Metric 2: Protein — real logged totals only
+  const displayP = totalP || 0;
+  const displayPGoal = profile.p || 0;
+  const displayPPct = displayPGoal ? Math.min(100, Math.round((displayP / displayPGoal) * 100)) : 0;
   const displayPLeft = Math.max(0, displayPGoal - displayP);
   if ($('#metricV2ProteinVal')) $('#metricV2ProteinVal').textContent = displayP;
-  if ($('#metricV2ProteinSub')) $('#metricV2ProteinSub').textContent = `${displayPLeft} g left to reach target`;
+  if ($('#metricV2ProteinSub')) $('#metricV2ProteinSub').textContent = displayPGoal ? `${displayPLeft} g left to reach target` : 'Set a protein goal in Profile';
   if ($('#metricV2ProteinPct')) $('#metricV2ProteinPct').textContent = displayPPct + '%';
   if ($('#metricV2ProteinCircle')) $('#metricV2ProteinCircle').setAttribute('stroke-dasharray', `${displayPPct}, 100`);
 
-  // Image 3 Metric 3: Workouts (4 / 5 this week, 80%)
-  const displayWoDone = weekCompletedCount || 4;
+  // Image 3 Metric 3: Workouts — real completed count only
+  const displayWoDone = weekCompletedCount || 0;
   const displayWoGoal = targetDays || 5;
   const displayWoPct = Math.min(100, Math.round((displayWoDone / displayWoGoal) * 100));
   if ($('#metricV2WorkoutsVal')) $('#metricV2WorkoutsVal').textContent = displayWoDone;
@@ -2435,22 +2448,71 @@ function renderDashboard() {
   if ($('#metricV2WorkoutsPct')) $('#metricV2WorkoutsPct').textContent = displayWoPct + '%';
   if ($('#metricV2WorkoutsCircle')) $('#metricV2WorkoutsCircle').setAttribute('stroke-dasharray', `${displayWoPct}, 100`);
 
-  // Image 3 Metric 4: Weight (72.5 kg)
-  const displayWeight = profile.wKg || 72.5;
-  if ($('#metricV2WeightVal')) $('#metricV2WeightVal').textContent = displayWeight;
+  // Image 3 Metric 4: Weight — real profile weight only
+  const displayWeight = profile.wKg || null;
+  if ($('#metricV2WeightVal')) $('#metricV2WeightVal').textContent = displayWeight ? displayWeight : '—';
 
   // Image 3 Donut Center Calories
   if ($('#donutCenterKcal')) $('#donutCenterKcal').textContent = displayKcal.toLocaleString();
 
-  // Macronutrient Donut Numbers
-  if ($('#donutProteinVal')) $('#donutProteinVal').textContent = `${displayP}g / ${displayPGoal}g`;
-  if ($('#donutCarbsVal')) $('#donutCarbsVal').textContent = `${totalC || 222}g / 240g`;
-  if ($('#donutFatsVal')) $('#donutFatsVal').textContent = `${totalF || 53}g / 65g`;
+  // Macronutrient Donut Numbers — real totals vs the user's own profile goals
+  if ($('#donutProteinVal')) $('#donutProteinVal').textContent = displayPGoal ? `${displayP}g / ${displayPGoal}g` : `${displayP}g`;
+  if ($('#donutCarbsVal')) $('#donutCarbsVal').textContent = profile.c ? `${totalC || 0}g / ${profile.c}g` : `${totalC || 0}g`;
+  if ($('#donutFatsVal')) $('#donutFatsVal').textContent = profile.f ? `${totalF || 0}g / ${profile.f}g` : `${totalF || 0}g`;
 
-  // Sync Pedometer & Streak values
-  const currentSteps = Number(localStorage.getItem('fitfuel_steps')) || 8432;
+  // Real 7-day calorie chart from the user's log (was static Oct 14–20 demo data)
+  (function updateCalChart() {
+    const wrap = $('#dashCalChart');
+    if (!wrap) return;
+    const flex = wrap.children[1];
+    if (!flex || flex.children.length !== 7) return;
+    const goal = goalKcal || 0;
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setUTCDate(d.getUTCDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const kcal = Math.round((log[key] || []).reduce((a, b) => a + (Number(b.k) || Number(b.calories) || 0), 0));
+      days.push({ d, kcal });
+    }
+    const logged = days.filter(x => x.kcal > 0);
+    const avg = logged.length ? Math.round(logged.reduce((a, x) => a + x.kcal, 0) / logged.length) : 0;
+    const fmtDay = d => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const rangeEl = $('#dashCalChartRange');
+    if (rangeEl) rangeEl.textContent = `${fmtDay(days[0].d)} \u2013 ${fmtDay(days[6].d)} \u2022 Daily Tracking`;
+    const goalLabel = $('#dashCalGoalLabel');
+    if (goalLabel) goalLabel.textContent = goal ? `Goal: ${goal.toLocaleString()} kcal` : 'No goal set';
+    const avgEl = $('#dashCalAvg');
+    if (avgEl) avgEl.textContent = logged.length ? `${avg.toLocaleString()} kcal` : '\u2014';
+    const adhEl = $('#dashCalAdherence');
+    if (adhEl) {
+      if (logged.length && goal) {
+        const hit = logged.filter(x => x.kcal >= goal * 0.9 && x.kcal <= goal * 1.1).length;
+        adhEl.textContent = `Target Adherence: ${Math.round(hit / logged.length * 100)}%`;
+      } else {
+        adhEl.textContent = 'No logged days yet';
+      }
+    }
+    const letters = 'SMTWTFS';
+    days.forEach((day, idx) => {
+      const col = flex.children[idx];
+      if (!col) return;
+      const bars = col.children[0] && col.children[0].children;
+      if (bars && bars[0]) {
+        bars[0].style.height = goal ? Math.max(day.kcal ? 2 : 0, Math.min(108, Math.round(day.kcal / goal * 100))) + '%' : '0%';
+        bars[0].title = `${day.d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}: ${day.kcal.toLocaleString()} kcal${idx === 6 ? ' (Today)' : ''}`;
+      }
+      if (bars && bars[1]) bars[1].title = goal ? `Goal: ${goal.toLocaleString()} kcal` : 'No goal set';
+      const spans = col.querySelectorAll('span');
+      if (spans[0]) spans[0].textContent = day.d.getUTCDate();
+      if (spans[1]) spans[1].textContent = letters[day.d.getUTCDay()];
+    });
+  })();
+
+  // Sync Pedometer & Streak values — real counts only (0 until measured/logged)
+  const currentSteps = Number(localStorage.getItem('fitfuel_steps')) || 0;
   const stepsPct = Math.min(100, Math.round((currentSteps / 10000) * 100));
-  if ($('#dashBigStreakNum')) $('#dashBigStreakNum').textContent = streakCount || 12;
+  if ($('#dashBigStreakNum')) $('#dashBigStreakNum').textContent = streakCount || 0;
   if ($('#actStepsTopVal')) $('#actStepsTopVal').textContent = currentSteps.toLocaleString();
   if (typeof initTodayListeners === 'function') initTodayListeners();
 }
@@ -3558,8 +3620,8 @@ if ($('#camResultNameInput')) $('#camResultNameInput').oninput = syncCamHeaderSu
 if ($('#camRefreshAdviceBtn')) $('#camRefreshAdviceBtn').onclick = refreshCamQuantityAdvice;
 if ($('#camTargetMeal')) $('#camTargetMeal').onchange = refreshCamQuantityAdvice;
 
-if ($('#camRetakeBtn')) {
-  $('#camRetakeBtn').onclick = () => {
+if ($('#camRetakeBtn2')) {
+  $('#camRetakeBtn2').onclick = () => {
     openCameraScanner();
   };
 }
@@ -11801,29 +11863,9 @@ function initInteractiveHeroAndAppButtons() {
         periodBtn.style.color = '#fff';
         if (soundFX && soundFX.pop) soundFX.pop();
 
-        // Update Dashboard V2 metric numbers for selected period
-        if (period === 'today') {
-          if ($('#metricV2CalVal')) $('#metricV2CalVal').textContent = '1,850';
-          if ($('#metricV2CalSub')) $('#metricV2CalSub').textContent = '350 kcal remaining';
-          if ($('#metricV2ProteinVal')) $('#metricV2ProteinVal').textContent = '142g';
-          if ($('#metricV2ProteinSub')) $('#metricV2ProteinSub').textContent = '38g to 180g goal';
-          if ($('#metricV2WorkoutVal')) $('#metricV2WorkoutVal').textContent = '1 / 1';
-          if ($('#metricV2WorkoutSub')) $('#metricV2WorkoutSub').textContent = 'Full-body strength complete';
-        } else if (period === 'week') {
-          if ($('#metricV2CalVal')) $('#metricV2CalVal').textContent = '1,980';
-          if ($('#metricV2CalSub')) $('#metricV2CalSub').textContent = 'Daily avg (94% target hit)';
-          if ($('#metricV2ProteinVal')) $('#metricV2ProteinVal').textContent = '162g';
-          if ($('#metricV2ProteinSub')) $('#metricV2ProteinSub').textContent = 'Daily avg across 7 days';
-          if ($('#metricV2WorkoutVal')) $('#metricV2WorkoutVal').textContent = '4 / 5';
-          if ($('#metricV2WorkoutSub')) $('#metricV2WorkoutSub').textContent = 'Sessions this week';
-        } else if (period === 'month') {
-          if ($('#metricV2CalVal')) $('#metricV2CalVal').textContent = '2,040';
-          if ($('#metricV2CalSub')) $('#metricV2CalSub').textContent = '30-day consistent avg';
-          if ($('#metricV2ProteinVal')) $('#metricV2ProteinVal').textContent = '158g';
-          if ($('#metricV2ProteinSub')) $('#metricV2ProteinSub').textContent = 'Monthly avg protein';
-          if ($('#metricV2WorkoutVal')) $('#metricV2WorkoutVal').textContent = '18 / 20';
-          if ($('#metricV2WorkoutSub')) $('#metricV2WorkoutSub').textContent = 'Monthly volume achieved';
-        }
+        // Re-render metric cards from the user's REAL logged totals.
+        // (Previously this wrote hardcoded demo numbers for every period.)
+        if (typeof renderDashboard === 'function') renderDashboard();
         if (typeof toast === 'function') toast(`Switched dashboard period to: ${periodBtn.textContent.trim()}`);
         return;
       }
@@ -11958,7 +12000,7 @@ function initInteractiveHeroAndAppButtons() {
         if (typeof openFoodModal === 'function') {
           setTimeout(() => {
             openFoodModal();
-            const searchBox = $('#foodModalSearch');
+            const searchBox = $('#foodSearchInput');
             if (searchBox) {
               searchBox.value = q;
               searchBox.dispatchEvent(new Event('input', { bubbles: true }));
@@ -12544,7 +12586,7 @@ async function executeBodyTransformationAnalysis() {
   try {
     const res = await fetch('/api/body-scan/analyze', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(localStorage.getItem('ff_token') ? { 'Authorization': 'Bearer ' + localStorage.getItem('ff_token') } : {}) },
       body: JSON.stringify({
         goal: baState.selectedGoal,
         customGoalText: baState.customGoalText,
@@ -12565,7 +12607,7 @@ async function executeBodyTransformationAnalysis() {
       throw new Error(data.error || 'Analysis service returned an error');
     }
   } catch (err) {
-    if (typeof toast === 'function') toast('Analysis notice: ' + err.message + '. Loading comprehensive plan.');
+    if (typeof toast === 'function') toast('Body analysis failed: ' + err.message + ' Please sign in and check your connection, then retry.');
     goToBodyStep(4);
   }
 }
