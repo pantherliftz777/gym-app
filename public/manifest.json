@@ -11,10 +11,10 @@
   "categories": ["fitness", "health", "lifestyle", "sports"],
   "icons": [
     {
-      "src": "/images/fitfuel-bot-round.png",
-      "sizes": "192x192",
+      "src": "/images/fitfuel-coach-avatar.png",
+      "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/images/fitfuel-coach-avatar.png",

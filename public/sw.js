@@ -1,5 +1,5 @@
 /* FitFuel Service Worker v8.1.0 — Offline Gym Mode with Cache-Busting & Immediate Invalidation */
-const CACHE_NAME = 'fitfuel-cache-v9.0.0-production';
+const CACHE_NAME = 'fitfuel-cache-v9.1.0-production';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -44,9 +44,11 @@ const STATIC_ASSETS = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(STATIC_ASSETS).catch(err => {
-        console.warn('[FitFuel SW] Non-critical asset cache skip:', err);
-      });
+      // Non-atomic precache: cache.addAll rejects everything if ONE asset
+      // 404s. Cache each asset independently instead.
+      return Promise.allSettled(STATIC_ASSETS.map(url =>
+        cache.add(url).catch(err => console.warn('[FitFuel SW] precache skip:', url, err && err.message))
+      ));
     }).then(() => self.skipWaiting())
   );
 });
@@ -63,7 +65,7 @@ self.addEventListener('activate', event => {
     }).then(() => caches.open(CACHE_NAME)).then(cache => {
       return cache.keys().then(requests => Promise.all(
         requests
-          .filter(r => r.url.includes('?v=8.') || r.url.includes('?v=9.2.') || r.url.includes('?v=9.3.') || r.url.includes('?v=9.4.') || r.url.includes('?v=9.5.') || r.url.includes('?v=9.6.') || r.url.includes('?v=9.7.') || r.url.includes('?v=9.8.') || r.url.includes('fitfuel.js') || r.url.includes('api.js') || r.url.includes('social-card.js'))
+          .filter(r => r.url.includes('?v=8.') || r.url.includes('?v=9.2.') || r.url.includes('?v=9.3.') || r.url.includes('?v=9.4.') || r.url.includes('?v=9.5.') || r.url.includes('?v=9.6.') || r.url.includes('?v=9.7.') || r.url.includes('?v=9.8.'))
           .map(r => cache.delete(r))
       ));
     }).then(() => self.clients.claim())
@@ -109,7 +111,7 @@ self.addEventListener('fetch', event => {
         }
         return networkResponse;
       }).catch(() => {
-        return caches.match(req).then(cached => cached || caches.match('/index.html'));
+        return caches.match(req).then(cached => cached || caches.match(url.pathname.includes('dashboard') ? '/dashboard.html' : '/index.html'));
       })
     );
     return;

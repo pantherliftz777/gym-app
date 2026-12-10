@@ -1461,3 +1461,51 @@ svg.fitusion-logo-icon {
 #view-landing.active {
   display: block !important;
 }
+
+/* ===== Master-audit 2026: hero legibility, focus, reduced motion ===== */
+.fitusion-hero-heading { font-size: clamp(2.4rem, 5.5vw, 4.6rem); }
+.fitusion-athlete-stage { height: 460px; margin-top: 2.5rem; }
+/* Hero visual is now a clean gym photograph (the previous PNG had baked-in
+   promo text and third-party logos). Present it as a contained photo card. */
+.fitusion-athlete-wrapper { border-radius: 24px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+.fitusion-athlete-img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: center 28%;
+  filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+:focus-visible { outline: 2px solid var(--accent, #CEFF1A); outline-offset: 2px; }
+/* Off-canvas drawer: hidden from AT/keyboard when closed, no page overflow */
+.mobile-drawer { visibility: hidden; transition: right 0.35s var(--ease), visibility 0s linear 0.35s; }
+.mobile-drawer.open { visibility: visible; transition: right 0.35s var(--ease), visibility 0s; }
+@media (max-width: 900px) { html, body { overflow-x: hidden; } }
+@media (max-width: 600px) {
+  /* Header actions don't all fit on small phones — Contact/Demo remain in the drawer. */
+  #navContactBtn, #navDemoBtn { display: none; }
+  .brand-text { font-size: 1.25rem; }
+}
+/* Landing login modal: password toggle, inline error, create-account switch */
+.auth-pw-wrap { position: relative; }
+.auth-pw-toggle {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  background: none; border: 0; cursor: pointer;
+  color: var(--muted); font-size: 0.8rem; font-weight: 700; padding: 6px 4px;
+}
+.auth-pw-toggle:hover { color: var(--text); }
+.auth-error {
+  margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+  background: rgba(220, 38, 38, 0.14); border: 1px solid rgba(220, 38, 38, 0.4);
+  color: #fca5a5; font-size: 0.85rem; line-height: 1.45;
+}
+[data-theme="light"] .auth-error { color: #b91c1c; background: rgba(220, 38, 38, 0.08); }
+.auth-switch { margin-top: 14px; text-align: center; font-size: 0.88rem; color: var(--muted); }
+.auth-switch a { color: var(--accent); font-weight: 700; text-decoration: none; }
+.auth-switch a:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

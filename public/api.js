@@ -21,11 +21,8 @@ function safeJsonParse(raw) {
     try {
       return JSON.parse(repaired);
     } catch (e2) {
-      try {
-        const fn = new Function('return (' + clean + ')');
-        const res = fn();
-        if (res && typeof res === 'object') return res;
-      } catch (e3) {}
+      // security: never fall back to eval/new Function on AI output —
+      // that is arbitrary code execution from untrusted model text.
     }
   }
   throw new Error('Could not parse AI response');

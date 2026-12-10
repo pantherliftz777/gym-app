@@ -148,7 +148,7 @@
 
         <!-- Central Muscular Athlete Visual Cutout -->
         <div class="fitusion-athlete-wrapper" id="fitusionAthleteWrapper">
-          <img src="/images/fitusion_exact/athlete_hero.png" alt="FitFuel Muscular Athlete" class="fitusion-athlete-img" id="heroAthleteImg">
+          <img src="/images/fitfuel-workout-action.jpg" alt="Athlete training with dumbbells in a modern gym" class="fitusion-athlete-img" id="heroAthleteImg" fetchpriority="high">
         </div>
 
         <!-- Bottom Left Card: Kcal 550 -->
@@ -607,31 +607,38 @@
           </div>
           <span class="brand-text">Fit<span class="brand-accent">Fuel</span></span>
         </div>
-        <h3 id="authModalTitle" style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;color:var(--text);margin:0;">Athletic Intelligence Portal</h3>
-        <p style="font-size:0.88rem;color:var(--muted);margin-top:4px;">Sign in or launch instant demo access to your personal dashboard.</p>
+        <h3 id="authModalTitle" style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;color:var(--text);margin:0;">Welcome back</h3>
+        <p style="font-size:0.88rem;color:var(--muted);margin-top:4px;">Sign in to sync your workouts, meals and progress across devices.</p>
       </div>
 
-      <form class="auth-form" id="authForm">
+      <form class="auth-form" id="authForm" novalidate>
         <div class="auth-input-group">
           <label for="authEmail">Email Address</label>
-          <input type="email" id="authEmail" class="auth-input" value="jordan.davis@fitfuel.ai" placeholder="name@domain.com" required>
+          <input type="email" id="authEmail" name="email" class="auth-input" placeholder="name@domain.com" autocomplete="email" inputmode="email" required>
         </div>
 
         <div class="auth-input-group">
           <label for="authPassword">Password</label>
-          <input type="password" id="authPassword" class="auth-input" value="Password123!" placeholder="••••••••••••" required>
+          <div class="auth-pw-wrap">
+            <input type="password" id="authPassword" name="password" class="auth-input" placeholder="Your password" autocomplete="current-password" required>
+            <button type="button" class="auth-pw-toggle" id="authPwToggle" aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
         </div>
 
-        <button type="submit" class="btn-primary" style="width: 100%; margin-top: 10px;">
-          <span>⚡ Launch Personal Dashboard</span>
+        <p class="auth-error" id="authError" role="alert" hidden></p>
+
+        <button type="submit" class="btn-primary" id="authSubmitBtn" style="width: 100%; margin-top: 10px;">
+          <span>Sign in</span>
         </button>
 
+        <p class="auth-switch">New to FitFuel? <a href="/dashboard.html?auth=register">Create an account</a></p>
+
         <div class="auth-divider">
-          <span>OR 1-CLICK INSTANT DEMO</span>
+          <span>OR TRY WITHOUT AN ACCOUNT</span>
         </div>
 
         <button type="button" class="btn-demo-instant demo-lifter-trigger" id="btnInstantDemo">
-          🚀 Instant Demo Lifter (Jordan Davis)
+          Preview dashboard (sample data)
         </button>
       </form>
     </div>

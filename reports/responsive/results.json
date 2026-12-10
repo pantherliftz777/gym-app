@@ -1,0 +1,57 @@
+[
+  {
+    "viewport": "mobile-360x800",
+    "landingOverflow": false,
+    "dashboardOverflow": false,
+    "landingScrollW": 360,
+    "dashboardScrollW": 360,
+    "clientW": 360,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ]
+  },
+  {
+    "viewport": "mobile-390x844",
+    "landingOverflow": false,
+    "dashboardOverflow": false,
+    "landingScrollW": 390,
+    "dashboardScrollW": 390,
+    "clientW": 390,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ]
+  },
+  {
+    "viewport": "tablet-768x1024",
+    "landingOverflow": false,
+    "dashboardOverflow": false,
+    "landingScrollW": 768,
+    "dashboardScrollW": 768,
+    "clientW": 768,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ]
+  },
+  {
+    "viewport": "desktop-1440x900",
+    "landingOverflow": false,
+    "dashboardOverflow": false,
+    "landingScrollW": 1440,
+    "dashboardScrollW": 1440,
+    "clientW": 1440,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ]
+  },
+  {
+    "viewport": "desktop-1920x1080",
+    "landingOverflow": false,
+    "dashboardOverflow": false,
+    "landingScrollW": 1920,
+    "dashboardScrollW": 1920,
+    "clientW": 1920,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    ]
+  }
+]

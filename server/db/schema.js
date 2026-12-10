@@ -58,6 +58,27 @@ async function initDatabaseSchema(db) {
       } catch (colErr) {}
     }
 
+    // 1b. Column reconciliation: scripts/init_turso.js and this file define
+    // `users` differently (INTEGER id + pass_hash/salt/contact vs TEXT id +
+    // role). Add every column the auth code expects, whichever DDL ran
+    // first. Each ALTER is independently caught ("duplicate column" = ok).
+    for (const [table, col, ddl] of [
+      ['users', 'role', "role TEXT DEFAULT 'user'"],
+      ['users', 'is_beta_tester', "is_beta_tester INTEGER DEFAULT 0"],
+      ['users', 'is_admin', "is_admin INTEGER DEFAULT 0"],
+      ['users', 'contact', "contact TEXT DEFAULT ''"],
+      ['users', 'pass_hash', "pass_hash TEXT"],
+      ['users', 'salt', "salt TEXT"],
+      ['users', 'last_login', "last_login INTEGER"],
+      ['complaints', 'email', "email TEXT DEFAULT ''"],
+      ['complaints', 'status', "status TEXT DEFAULT 'pending'"],
+      ['complaints', 'admin_notes', "admin_notes TEXT DEFAULT ''"],
+    ]) {
+      try {
+        await db.run(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+      } catch (colErr) { /* already exists / table not created yet */ }
+    }
+
     // 2. Ensure beta_entitlements table exists
     await db.exec(DDL_BETA_ENTITLEMENTS_TABLE);
 

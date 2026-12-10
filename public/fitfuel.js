@@ -1439,12 +1439,28 @@ function toast(msg) {
 }
 
 /* ---------- Modal Management (Guaranteed zero pointer-blocking) ---------- */
+const modalStack = [];
+let lastFocusedBeforeModal = null;
+function focusFirstInModal(m) {
+  const card = m.querySelector('.modal-card') || m;
+  const focusable = m.querySelector('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
+  const target = focusable || card;
+  if (target === card && !card.hasAttribute('tabindex')) card.setAttribute('tabindex', '-1');
+  try { target.focus({ preventScroll: true }); } catch (e) {}
+}
 function openModal(selector) {
   const m = typeof selector === 'string' ? $(selector) : selector;
   if (!m) return;
   soundFX.pop();
+  if (!modalStack.includes(m)) {
+    modalStack.push(m);
+    lastFocusedBeforeModal = document.activeElement;
+  }
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-modal', 'true');
   m.classList.add('open');
   m.style.pointerEvents = 'auto';
+  requestAnimationFrame(() => focusFirstInModal(m));
   if (M && M.animate) {
     const card = m.querySelector('.modal-card');
     M.animate(m, { opacity: [0, 1] }, { duration: 0.16 });
@@ -1470,14 +1486,39 @@ function closeModal(selector) {
     if (card) M.animate(card, { opacity: [1, 0], scale: [1, 0.94], y: [0, 10] }, { duration: 0.15 });
     M.animate(m, { opacity: [1, 0] }, { duration: 0.15 });
   }
+  const stackIdx = modalStack.indexOf(m);
+  if (stackIdx !== -1) modalStack.splice(stackIdx, 1);
   setTimeout(() => {
     m.classList.remove('open');
     m.style.pointerEvents = '';
     m.style.opacity = '';
     const card = m.querySelector('.modal-card');
     if (card) { card.style.opacity = ''; card.style.transform = ''; }
+    if (lastFocusedBeforeModal && document.contains(lastFocusedBeforeModal)) {
+      try { lastFocusedBeforeModal.focus({ preventScroll: true }); } catch (e) {}
+    }
   }, 160);
 }
+
+// Keyboard support for modals: Escape closes the topmost modal; Tab is
+// trapped inside it so keyboard/AT users cannot tab into the page behind.
+document.addEventListener('keydown', e => {
+  if (!modalStack.length) return;
+  const top = modalStack[modalStack.length - 1];
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeModal(top);
+    return;
+  }
+  if (e.key === 'Tab') {
+    const items = [...top.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+      .filter(el => el.offsetParent !== null || el === document.activeElement);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+});
 
 // Global click close listener
 document.addEventListener('click', e => {
@@ -2210,10 +2251,10 @@ function renderDashboard() {
       if (btn) btn.onclick = () => { switchView('food-log'); setTimeout(openFoodModal, 100); };
     } else {
       mealList.innerHTML = entries.map(item => {
-        const img = item.image ? `<img src="${item.image}" alt="${item.name}"/>` : `<span><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"></path><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"></path></svg></span>`;
+        const img = item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}"/>` : `<span><svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"></path><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"></path></svg></span>`;
         const kcal = item.k || item.calories || 0;
         return `<div class="meal-row">
-          <div class="food-thumb img-preview-trigger" data-title="${escapeHtml(item.name)}" data-src="${item.image || ''}" title="Click to view full image">${img}</div>
+          <div class="food-thumb img-preview-trigger" data-title="${escapeHtml(item.name)}" data-src="${escapeHtml(item.image || '')}" title="Click to view full image">${img}</div>
           <div class="meal-info">
             <span>${escapeHtml(item.meal || 'Meal')}</span>
             <b>${escapeHtml(item.name)}</b>
@@ -2678,10 +2719,10 @@ function renderFoodLog() {
             return `
             <div class="meal-item-card" style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--glass-surface-subtle); border:1px solid var(--glass-border);border-radius:12px;gap:14px;box-shadow:0 1px 4px rgba(15,23,42,0.02);">
               <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
-                ${item.image ? `<img src="${item.image}" class="img-preview-trigger" data-title="${escapeHtml(item.name)}" data-src="${item.image}" style="width:48px;height:48px;border-radius:10px;object-fit:cover;flex-shrink:0;cursor:pointer;" alt="${item.name}" title="Click to view full image">` : getFoodCategoryBadge(item.cat)}
+                ${item.image ? `<img src="${escapeHtml(item.image)}" class="img-preview-trigger" data-title="${escapeHtml(item.name)}" data-src="${escapeHtml(item.image)}" style="width:48px;height:48px;border-radius:10px;object-fit:cover;flex-shrink:0;cursor:pointer;" alt="${escapeHtml(item.name)}" title="Click to view full image">` : getFoodCategoryBadge(item.cat)}
                 <div style="min-width:0;">
-                  <b style="color:var(--glass-text-primary);font-size:0.95rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${item.name}</b>
-                  <p style="color:var(--glass-text-secondary);font-size:.82rem;margin-top:2px;">${item.detail || `${item.p || 0}g P · ${item.c || 0}g C · ${item.f || 0}g F`}</p>
+                  <b style="color:var(--glass-text-primary);font-size:0.95rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.name)}</b>
+                  <p style="color:var(--glass-text-secondary);font-size:.82rem;margin-top:2px;">${escapeHtml(item.detail || `${item.p || 0}g P · ${item.c || 0}g C · ${item.f || 0}g F`)}</p>
                 </div>
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
@@ -4882,12 +4923,12 @@ function renderMyFoods() {
   grid.innerHTML = items.map((item, i) => `
     <article class="panel saved-food-card">
       <div class="saved-food-thumb image">
-        ${item.image ? `<img src="${item.image}" alt="${item.name}">` : `<span></span>`}
+        ${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">` : `<span></span>`}
       </div>
       <div style="flex:1;">
-        <span class="section-kicker">${item.meal || 'RECIPE'}</span>
-        <h4 style="margin:2px 0;color:var(--glass-text-primary);">${item.name}</h4>
-        <p style="color:var(--glass-text-secondary);font-size:.85rem;">${item.detail || `${item.p || 0}g P · ${item.c || 0}g C · ${item.f || 0}g F`}</p>
+        <span class="section-kicker">${escapeHtml(item.meal || 'RECIPE')}</span>
+        <h4 style="margin:2px 0;color:var(--glass-text-primary);">${escapeHtml(item.name)}</h4>
+        <p style="color:var(--glass-text-secondary);font-size:.85rem;">${escapeHtml(item.detail || `${item.p || 0}g P · ${item.c || 0}g C · ${item.f || 0}g F`)}</p>
         <b style="color:var(--glass-text-primary);font-size:1.05rem;display:inline-block;margin-top:6px;">${item.k || item.calories} kcal</b>
       </div>
       <button class="solid-button small" onclick="quickAddSavedFood(${i})" style="margin-top:10px;width:100%;">
@@ -4985,7 +5026,7 @@ function renderProfileView() {
   const updateAvatarEl = (el) => {
     if (!el) return;
     if (profile.avatarUrl) {
-      el.innerHTML = `<img src="${profile.avatarUrl}" style="width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;display:block;" alt="${escapeHtml(name)}">`;
+      el.innerHTML = `<img src="${escapeHtml(profile.avatarUrl)}" style="width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;display:block;" alt="${escapeHtml(name)}">`;
     } else {
       el.textContent = initials;
     }
@@ -5237,7 +5278,7 @@ function openAvatarOptionsModal() {
   if (nameEl) nameEl.textContent = uName;
 
   if (profile && profile.avatarUrl) {
-    if (box) box.innerHTML = `<img src="${profile.avatarUrl}" style="width:100%;height:100%;object-fit:cover;" alt="Avatar" />`;
+    if (box) box.innerHTML = `<img src="${escapeHtml(profile.avatarUrl)}" style="width:100%;height:100%;object-fit:cover;" alt="Avatar" />`;
     if (statusText) statusText.textContent = 'Active Profile Picture';
     if (seePicBtn) {
       seePicBtn.style.display = 'inline-flex';
@@ -6889,10 +6930,26 @@ document.addEventListener('click', e => {
 /* ---------- Auth Modal & Submit ---------- */
 let authMode = 'login';
 
+function showAuthError(msg) {
+  const box = $('#authError');
+  if (box) { box.textContent = msg; box.hidden = false; }
+  const pw = $('#authPasswordInput');
+  if (pw) { pw.setAttribute('aria-invalid', 'true'); pw.focus(); }
+}
+function clearAuthError() {
+  const box = $('#authError');
+  if (box) { box.textContent = ''; box.hidden = true; }
+  const pw = $('#authPasswordInput');
+  if (pw) pw.removeAttribute('aria-invalid');
+}
+
 function setAuthMode(m) {
   authMode = m;
+  clearAuthError();
+  const pwInput = $('#authPasswordInput');
+  if (pwInput) pwInput.autocomplete = m === 'login' ? 'current-password' : 'new-password';
   if (m === 'login') {
-    $('#authTitle').textContent = 'Sign in to Formwise';
+    $('#authTitle').textContent = 'Sign in to FitFuel';
     $('#authSubtitle').textContent = 'WELCOME BACK';
     $('#authSubmitBtn').textContent = 'Sign In';
     $('#authNameField').style.display = 'none';
@@ -6927,10 +6984,16 @@ $('#topAuthBtn').onclick = () => {
 async function submitAuth() {
   const email = $('#authEmailInput').value.trim();
   const pass = $('#authPasswordInput').value;
-  const name = $('#authNameInput').value.trim() || 'Jordan Davis';
+  const name = $('#authNameInput').value.trim();
 
   if (!email || !pass) {
-    toast('Please enter email and password');
+    showAuthError('Please enter your email and password.');
+    return;
+  }
+  if (authMode === 'register' && name.length < 2) {
+    showAuthError('Please enter your full name to create an account.');
+    const nameEl = $('#authNameInput');
+    if (nameEl) nameEl.focus();
     return;
   }
 
@@ -6986,7 +7049,7 @@ async function submitAuth() {
     updateSyncStatus('Cloud database synced');
     showMotivationalQuotePopup();
   } catch (err) {
-    toast(err.message || 'Authentication error');
+    showAuthError(err.message || 'Authentication error. Please try again.');
   } finally {
     $('#authSubmitBtn').disabled = false;
     $('#authSubmitBtn').textContent = authMode === 'login' ? 'Sign In' : 'Create Account';
@@ -6994,6 +7057,30 @@ async function submitAuth() {
 }
 
 $('#authSubmitBtn').onclick = submitAuth;
+
+// Password visibility toggle + Enter-to-submit + clear error while typing
+(function initAuthExtras() {
+  const pwToggle = $('#authPwToggle');
+  const pwInput = $('#authPasswordInput');
+  if (pwToggle && pwInput) {
+    pwToggle.onclick = () => {
+      const show = pwInput.type === 'password';
+      pwInput.type = show ? 'text' : 'password';
+      pwToggle.textContent = show ? 'Hide' : 'Show';
+      pwToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      pwToggle.setAttribute('aria-pressed', String(show));
+      pwInput.focus();
+    };
+  }
+  ['authNameInput', 'authEmailInput', 'authPasswordInput'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', clearAuthError);
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); submitAuth(); }
+    });
+  });
+})();
 
 /* ---------- Global Enter Key Navigation on Inputs ---------- */
 document.addEventListener('keydown', e => {
@@ -7363,7 +7450,9 @@ function renderChatMessages() {
 
 function formatChatMarkdown(txt) {
   if (!txt) return '';
-  let html = txt;
+  // Escape FIRST: user/AI text must never inject raw HTML into the chat DOM.
+  // Markdown punctuation (*, #, |, -) is unaffected by HTML escaping.
+  let html = escapeHtml(txt);
 
   // Headers
   html = html.replace(/^### (.*$)/gim, '<h4 style="color:#38bdf8;margin:8px 0 4px;font-size:1.02rem;">$1</h4>');
@@ -11480,7 +11569,23 @@ async function processVoiceUtterance(text) {
 }
 
 
+function labelIconButtons() {
+  // Icon-only buttons often carry only a `title` (not reliably announced).
+  // Promote title -> aria-label where no accessible name exists yet.
+  document.querySelectorAll('button[title]').forEach(btn => {
+    if (btn.getAttribute('aria-label')) return;
+    const txt = (btn.textContent || '').trim();
+    if (!txt || txt === '×' || txt === '✕' || txt === '✖') {
+      btn.setAttribute('aria-label', btn.getAttribute('title'));
+    }
+  });
+  document.querySelectorAll('.close-btn, .modal-close, [data-close]').forEach(btn => {
+    if (!btn.getAttribute('aria-label')) btn.setAttribute('aria-label', 'Close dialog');
+  });
+}
+
 async function bootApp() {
+  labelIconButtons();
   initMotionEffects();
   renderProfileView();
   renderDashboard();
@@ -13558,7 +13663,13 @@ function handleAppActionRoutes(targetRoute) {
     const searchParams = new URLSearchParams(window.location.search);
     const route = targetRoute || searchParams.get('route') || p;
 
-    if (route.includes('/admin/beta-testers') || route.includes('/admin/beta-approvals')) {
+    if (searchParams.get('auth') === 'register' || searchParams.get('auth') === 'login') {
+      const mode = searchParams.get('auth');
+      setTimeout(() => {
+        if (typeof setAuthMode === 'function') setAuthMode(mode);
+        if (typeof openModal === 'function') openModal('#authModal');
+      }, 250);
+    } else if (route.includes('/admin/beta-testers') || route.includes('/admin/beta-approvals')) {
       isBetaDemoAdminMode = true;
       if (typeof switchView === 'function') {
         switchView('admin');

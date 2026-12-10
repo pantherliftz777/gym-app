@@ -4668,7 +4668,7 @@
     <div class="modal-head">
       <div>
         <span class="section-kicker" id="authSubtitle">ACCOUNT ACCESS</span>
-        <h2 id="authTitle">Sign in to Formwise</h2>
+        <h2 id="authTitle">Sign in to FitFuel</h2>
       </div>
       <button class="close-btn" data-close>&times;</button>
     </div>
@@ -4682,7 +4682,7 @@
       <div class="modal-fields" style="display:grid;gap:12px;">
         <label class="full-field" id="authNameField" style="display:none;">
           Full Name
-          <input type="text" id="authNameInput" placeholder="Jordan Davis" autocomplete="name">
+          <input type="text" id="authNameInput" placeholder="Your full name" autocomplete="name">
         </label>
 
         <label class="full-field">
@@ -4692,20 +4692,20 @@
 
         <label class="full-field">
           Password
-          <input type="password" id="authPasswordInput" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" required autocomplete="current-password">
+          <span class="auth-pw-wrap">
+            <input type="password" id="authPasswordInput" placeholder="Your password" required autocomplete="current-password">
+            <button type="button" class="auth-pw-toggle" id="authPwToggle" aria-label="Show password" aria-pressed="false">Show</button>
+          </span>
         </label>
       </div>
+
+      <p class="auth-error" id="authError" role="alert" hidden></p>
 
       <div style="margin-top:20px;display:flex;flex-direction:column;gap:10px;">
         <button type="button" class="solid-button full" id="authSubmitBtn" style="width:100%;height:42px;">Sign In</button>
         <p class="muted" style="font-size:.78rem;text-align:center;color:var(--glass-text-secondary);margin:0;">
           Data is synced in real-time to Turso cloud database across all your devices.
         </p>
-        <div style="text-align:center;padding-top:10px;border-top:1px dashed #cbd5e1;margin-top:4px;">
-          <button type="button" class="text-button" id="adminQuickFillBtn" style="font-size:0.8rem;color:#2563eb;font-weight:700;">
-            Sign in as Administrator (admin@fitfuel.app)
-          </button>
-        </div>
       </div>
     </form>
   </div>

@@ -5,15 +5,29 @@
 const crypto = require("crypto");
 const { FEATURE_REGISTRY, getFeature } = require("../../shared/featureRegistry.js");
 
+// Demo persona shortcuts (?demo=1, x-user-role, x-user-id) exist for the
+// local persona-switcher toolbar only. They are honoured exclusively for
+// genuine loopback requests — never in production, where headers/query
+// params can be forged by any unauthenticated client.
+function isLocalhostRequest(req) {
+  const host = String(req.headers?.host || "").split(":")[0].toLowerCase();
+  const remote = String(req.socket?.remoteAddress || "");
+  const hostOk = host === "localhost" || host === "127.0.0.1";
+  const remoteOk = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
+  return hostOk && remoteOk;
+}
+
 function extractAuthUser(req, getUser) {
   const urlObj = new URL(req.url, "http://localhost");
+  const localDev = isLocalhostRequest(req);
   const headerRole = req.headers["x-user-role"] || req.headers["x-persona"];
   const headerUserId = req.headers["x-user-id"];
   const isDemoAdmin =
-    urlObj.searchParams.get("demo") === "1" ||
-    urlObj.searchParams.get("admin") === "1" ||
-    headerRole === "admin" ||
-    req.headers["x-admin-role"] === "admin";
+    localDev &&
+    (urlObj.searchParams.get("demo") === "1" ||
+      urlObj.searchParams.get("admin") === "1" ||
+      headerRole === "admin" ||
+      req.headers["x-admin-role"] === "admin");
 
   return getUser(req).then((user) => {
     if (user) {
@@ -35,7 +49,7 @@ function extractAuthUser(req, getUser) {
       };
     }
 
-    if (headerUserId) {
+    if (headerUserId && localDev) {
       return {
         id: String(headerUserId),
         name: String(headerUserId),
@@ -183,7 +197,10 @@ async function handleBetaApply(req, res, ctx) {
   let { featureId, deviceInfo, device, reason, userId } = body || {};
   deviceInfo = deviceInfo || device;
 
-  if (!userId && user) {
+  // Authenticated users always apply as themselves — a body-supplied
+  // userId must never let one user overwrite another user's application.
+  // (Guests may still apply with an email, as before.)
+  if (user) {
     userId = user.email || String(user.id);
   }
 

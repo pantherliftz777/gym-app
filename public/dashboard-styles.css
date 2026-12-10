@@ -13440,3 +13440,26 @@ html.dark .ff-export-panel,
     grid-template-columns: 1fr !important;
   }
 }
+
+/* ===== Master-audit 2026: focus visibility + reduced motion ===== */
+:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ===== Master-audit 2026: auth modal error + password toggle ===== */
+.auth-pw-wrap { position: relative; display: block; }
+.auth-pw-wrap input { width: 100%; padding-right: 52px; }
+.auth-pw-toggle {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  background: none; border: 0; cursor: pointer;
+  color: var(--glass-text-secondary, #64748b); font-size: 0.78rem; font-weight: 700; padding: 6px 4px;
+}
+.auth-pw-toggle:hover { color: var(--glass-text-primary, #0f172a); }
+#authError {
+  margin: 12px 0 0; padding: 10px 12px; border-radius: 10px;
+  background: rgba(220, 38, 38, 0.10); border: 1px solid rgba(220, 38, 38, 0.35);
+  color: #b91c1c; font-size: 0.85rem; line-height: 1.45;
+}
+html.dark #authError, [data-theme="dark"] #authError { color: #fca5a5; background: rgba(220, 38, 38, 0.14); }

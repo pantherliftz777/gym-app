@@ -70,19 +70,28 @@
 
     if (!overlay) return;
 
-    function openModal() {
+    let lastTrigger = null;
+    function openModal(trigger) {
+      lastTrigger = trigger || null;
       overlay.classList.add('open');
+      overlay.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
+      const email = document.getElementById('authEmail');
+      setTimeout(() => { if (email) email.focus({ preventScroll: true }); }, 60);
     }
 
     function closeModal() {
       overlay.classList.remove('open');
+      overlay.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
+      if (lastTrigger && document.contains(lastTrigger)) {
+        try { lastTrigger.focus({ preventScroll: true }); } catch (e) {}
+      }
     }
 
     triggers.forEach(b => b.addEventListener('click', (e) => {
       e.preventDefault();
-      openModal();
+      openModal(b);
     }));
 
     if (closeBtn) closeBtn.addEventListener('click', closeModal);
@@ -106,13 +115,66 @@
       });
     });
 
+    // Show/hide password
+    const pwInput = document.getElementById('authPassword');
+    const pwToggle = document.getElementById('authPwToggle');
+    if (pwInput && pwToggle) {
+      pwToggle.addEventListener('click', () => {
+        const show = pwInput.type === 'password';
+        pwInput.type = show ? 'text' : 'password';
+        pwToggle.textContent = show ? 'Hide' : 'Show';
+        pwToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        pwToggle.setAttribute('aria-pressed', String(show));
+        pwInput.focus();
+      });
+    }
+
+    // Real sign-in against the API (same token the dashboard uses: ff_token).
+    const errBox = document.getElementById('authError');
+    const submitBtn = document.getElementById('authSubmitBtn');
+    function showAuthError(msg) {
+      if (errBox) { errBox.textContent = msg; errBox.hidden = false; }
+      if (pwInput) { pwInput.setAttribute('aria-invalid', 'true'); pwInput.focus(); }
+    }
+    function clearAuthError() {
+      if (errBox) { errBox.textContent = ''; errBox.hidden = true; }
+      if (pwInput) pwInput.removeAttribute('aria-invalid');
+    }
     if (authForm) {
-      authForm.addEventListener('submit', (e) => {
+      ['authEmail', 'authPassword'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', clearAuthError);
+      });
+      authForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        localStorage.setItem('fitfuel_auth', 'true');
-        localStorage.setItem('fitfuel_demo_user', 'Jordan Davis');
-        closeModal();
-        window.location.href = '/dashboard.html';
+        const emailEl = document.getElementById('authEmail');
+        const email = (emailEl.value || '').trim().toLowerCase();
+        const password = pwInput ? pwInput.value : '';
+        if (!email || !password) return showAuthError('Enter your email and password.');
+        if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email)) return showAuthError('That email doesn’t look complete — check for typos.');
+        const label = submitBtn ? submitBtn.querySelector('span') : null;
+        if (submitBtn) { submitBtn.disabled = true; if (label) label.textContent = 'Signing in…'; }
+        try {
+          const resp = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data.token) {
+            return showAuthError(data.error || 'Wrong email or password. Please try again.');
+          }
+          try {
+            localStorage.setItem('ff_token', data.token);
+            localStorage.removeItem('fitfuel_auth');
+            localStorage.removeItem('fitfuel_demo_user');
+          } catch (err) {}
+          window.location.href = '/dashboard.html';
+        } catch (err) {
+          showAuthError('Couldn’t reach the server. Start it with `npm start`, then try again.');
+        } finally {
+          if (submitBtn) { submitBtn.disabled = false; if (label) label.textContent = 'Sign in'; }
+        }
       });
     }
   }
@@ -139,7 +201,7 @@
   function initCalculator() {
     const w = document.getElementById('calcWeight');
     const r = document.getElementById('calcReps');
-    const res = document.getElementById('epleyResult');
+    const res = document.getElementById('calc1RMVal') || document.getElementById('epleyResult');
     if (!w || !r || !res) return;
 
     function calc() {

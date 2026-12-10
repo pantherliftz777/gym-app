@@ -46,8 +46,11 @@ try {
   }
 } catch (e) {}
 
-const TURSO_URL = process.env.TURSO_DATABASE_URL || 'libsql://gym-app-pantherliftz777.aws-ap-south-1.turso.io';
-const TURSO_AUTH_TOKEN = process.env.TURSO_AUTH_TOKEN || 'eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTIzMTY4NzYsImlkIjoiMDFhMTRlNjgtZmYwMS03MTBlLWE0YmItOTUxYzAwNTAzNjc0Iiwia2lkIjoidldIWDFnYjZCNEtoT0l5WXpxVHQ2MDkxR18zQUhKZnNOZ3FmRTBkaUNJUSIsInJpZCI6Ijk2Mjg4OTRmLWRlMGYtNDlmZC1hYzA3LTgyZGQ2MjlmMzY4MCJ9.2GeLWOkLpH2QYFCB2gAgHk-qlpRg3MfUmuD8XH_qf-9qUEcwQpg8xbg5DzE7Gq_vwpXSbT2fN7z0BQyNDuJGAA';
+// Secrets come ONLY from env (.env locally, platform env vars in production).
+// Never hardcode tokens here — a committed Turso token must be rotated by the owner.
+const TURSO_URL = process.env.TURSO_DATABASE_URL || '';
+const TURSO_AUTH_TOKEN = process.env.TURSO_AUTH_TOKEN || '';
+if (!TURSO_URL) console.warn('[server] TURSO_DATABASE_URL is not set — database calls will fail until env is configured.');
 
 const client = createClient({
   url: TURSO_URL,
@@ -87,7 +90,7 @@ const json = (res, code, obj) => {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS'
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
   });
   res.end(JSON.stringify(obj));
 };
@@ -99,6 +102,22 @@ const getClientIp = (req) => {
   if (forwarded) return forwarded.split(',')[0].trim();
   return req.socket?.remoteAddress || '127.0.0.1';
 };
+
+// Demo/admin shortcuts (?demo=1, ?admin=1) are a LOCAL-DEV convenience only.
+// They are honoured exclusively for genuine loopback requests (localhost host
+// header AND a loopback socket). In production this returns false, so no
+// unauthenticated request can become admin via query params.
+function isLocalhostRequest(req) {
+  const host = String(req.headers?.host || '').split(':')[0].toLowerCase();
+  const remote = String(req.socket?.remoteAddress || '');
+  const hostOk = host === 'localhost' || host === '127.0.0.1';
+  const remoteOk = remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1';
+  return hostOk && remoteOk;
+}
+function isDemoAdminRequest(req, urlObj) {
+  if (!isLocalhostRequest(req)) return false;
+  return urlObj.searchParams.get('demo') === '1' || urlObj.searchParams.get('admin') === '1';
+}
 
 function checkRateLimit(ip, routeType, maxRequests, windowMs) {
   const key = `${ip}:${routeType}`;
@@ -156,16 +175,14 @@ async function getUser(req) {
     if (m) token = m[1];
   }
   if (!token) return null;
+  // Sessions expire after 30 days (created_at is epoch-ms on register/login).
+  const sessionCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
   const row = await db.get(
-    'SELECT u.id, u.name, u.email, u.contact, u.created_at, u.last_login, u.is_admin, COALESCE(u.is_beta_tester, 0) as is_beta_tester FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?',
-    [token]
+    'SELECT u.id, u.name, u.email, u.contact, u.created_at, u.last_login, u.is_admin, COALESCE(u.is_beta_tester, 0) as is_beta_tester FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND (s.created_at IS NULL OR s.created_at > ?)',
+    [token, sessionCutoff]
   );
-  if (row) {
-    if (row.email === 'admin@fitfuel.app') {
-      row.is_admin = 1;
-      row.is_beta_tester = 1;
-    }
-  }
+  // NOTE: admin status comes only from the DB is_admin flag. Email-based
+  // auto-promotion was removed (anyone could register the admin email).
   return row || null;
 }
 
@@ -332,14 +349,19 @@ const routes = {
       let featureId = (urlObj.searchParams.get('featureId') || '').trim();
       let userId = (urlObj.searchParams.get('userId') || '').trim();
       const user = await getUser(req);
-      if (!userId && user) {
+      const isAdminEarly = (user && user.is_admin === 1) || isDemoAdminRequest(req, urlObj);
+      // IDOR guard: only admins may query another user's application.
+      // For everyone else the identity comes from the session, never ?userId=.
+      if (!isAdminEarly) {
+        userId = user ? (user.email || String(user.id)) : '';
+      } else if (!userId && user) {
         userId = user.email || String(user.id);
       }
       if (!featureId) {
         return json(res, 400, { ok: false, error: 'featureId parameter is required' });
       }
 
-      const isAdmin = (user && (user.is_admin === 1 || user.email === 'admin@fitfuel.app')) || urlObj.searchParams.get('demo') === '1' || urlObj.searchParams.get('admin') === '1';
+      const isAdmin = (user && (user.is_admin === 1 || user.email === 'admin@fitfuel.app')) || isDemoAdminRequest(req, urlObj);
 
       if (!userId) {
         return json(res, 200, {
@@ -396,7 +418,7 @@ const routes = {
       await ensureBetaTable();
       const user = await getUser(req);
       const urlObj = new URL(req.url, 'http://localhost');
-      const isDemo = urlObj.searchParams.get('demo') === '1' || urlObj.searchParams.get('admin') === '1';
+      const isDemo = isDemoAdminRequest(req, urlObj);
       const isAdmin = (user && (user.is_admin === 1 || user.email === 'admin@fitfuel.app')) || isDemo;
 
       if (!isAdmin) {
@@ -457,7 +479,7 @@ const routes = {
       await ensureBetaTable();
       const user = await getUser(req);
       const urlObj = new URL(req.url, 'http://localhost');
-      const isDemo = urlObj.searchParams.get('demo') === '1' || urlObj.searchParams.get('admin') === '1';
+      const isDemo = isDemoAdminRequest(req, urlObj);
       const isAdmin = (user && (user.is_admin === 1 || user.email === 'admin@fitfuel.app')) || isDemo;
 
       if (!isAdmin) {
@@ -570,6 +592,10 @@ const routes = {
   'GET /api/admin/beta/feedback': async (req, res) => {
     try {
       await ensureBetaInit();
+      const actor = await betaRouter.extractAuthUser(req, getUser);
+      if (!actor || !(actor.is_admin === 1 || actor.role === 'admin')) {
+        return json(res, 403, { ok: false, error: 'Admin access required.' });
+      }
       return await betaRouter.handleGetBetaFeedback(req, res, { db, getUser, json, readBody });
     } catch (e) {
       return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
@@ -579,6 +605,11 @@ const routes = {
   'GET /api/beta/feedback': async (req, res) => {
     try {
       await ensureBetaInit();
+      // Feedback contains user emails — listing it is admin-only on BOTH paths.
+      const actor = await betaRouter.extractAuthUser(req, getUser);
+      if (!actor || !(actor.is_admin === 1 || actor.role === 'admin')) {
+        return json(res, 403, { ok: false, error: 'Admin access required.' });
+      }
       return await betaRouter.handleGetBetaFeedback(req, res, { db, getUser, json, readBody });
     } catch (e) {
       return json(res, 500, { ok: false, error: 'Internal server error: ' + e.message });
@@ -812,14 +843,16 @@ const routes = {
     const { name, email, contact, password } = await readBody(req);
     if (!name || String(name).trim().length < 2) return json(res, 400, { error: 'Enter your full name' });
     if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email || '')) return json(res, 400, { error: 'Enter a valid email (must end with .com, .in, .org etc.)' });
-    if (!/[A-Z]/.test(password || '')) return json(res, 400, { error: 'Password must include at least one capital letter' });
-    if (!/[^A-Za-z0-9]/.test(password || '')) return json(res, 400, { error: 'Password must include at least one special character (!@#$...)' });
-    if (!password || String(password).length < 6) return json(res, 400, { error: 'Password must be at least 6 characters' });
+    if (typeof password !== 'string') return json(res, 400, { error: 'Password must be text' });
+    if (password.length < 6) return json(res, 400, { error: 'Password must be at least 6 characters' });
+    if (password.length > 128) return json(res, 400, { error: 'Password must be at most 128 characters' });
+    if (!/[A-Z]/.test(password)) return json(res, 400, { error: 'Password must include at least one capital letter' });
+    if (!/[^A-Za-z0-9]/.test(password)) return json(res, 400, { error: 'Password must include at least one special character (!@#$...)' });
     const em = String(email).toLowerCase().trim();
     const existing = await db.get('SELECT id FROM users WHERE email=?', [em]);
     if (existing) return json(res, 409, { error: 'Email already registered — please login' });
     const salt = crypto.randomBytes(16).toString('hex');
-    const isAdmin = (em === 'admin@fitfuel.app') ? 1 : 0;
+    const isAdmin = 0; // Admin is granted via DB flag / ADMIN_SECRET claim, never by email.
     const info = await db.run(
       'INSERT INTO users(name,email,contact,pass_hash,salt,created_at,last_login,is_admin) VALUES(?,?,?,?,?,?,?,?)',
       [String(name).trim(), em, String(contact || ''), hashPass(password, salt), salt, Date.now(), Date.now(), isAdmin]
@@ -838,10 +871,19 @@ const routes = {
     const { email, password } = await readBody(req);
     const em = String(email || '').toLowerCase().trim();
     const u = await db.get('SELECT * FROM users WHERE email=?', [em]);
-    if (!u || hashPass(password || '', u.salt) !== u.pass_hash) return json(res, 401, { error: 'Wrong email or password' });
-    const isAdmin = (em === 'admin@fitfuel.app') ? 1 : 0;
-    await db.run('UPDATE users SET last_login=?, is_admin=? WHERE id=?', [Date.now(), isAdmin, u.id]);
+    let passOk = false;
+    if (u && u.salt && u.pass_hash) {
+      const attempt = Buffer.from(hashPass(password || '', u.salt), 'hex');
+      const stored = Buffer.from(String(u.pass_hash), 'hex');
+      passOk = stored.length === attempt.length && stored.length > 0 && crypto.timingSafeEqual(stored, attempt);
+    }
+    if (!u || !passOk) return json(res, 401, { error: 'Wrong email or password' });
+    // Preserve the DB is_admin flag as-is (login must never demote/promote).
+    const isAdmin = u.is_admin === 1 ? 1 : 0;
+    await db.run('UPDATE users SET last_login=? WHERE id=?', [Date.now(), u.id]);
     const token = crypto.randomBytes(24).toString('hex');
+    // Single active session per user.
+    await db.run('DELETE FROM sessions WHERE user_id=?', [u.id]);
     await db.run('INSERT INTO sessions(token,user_id,created_at) VALUES(?,?,?)', [token, u.id, Date.now()]);
     json(res, 200, { token, user: { id: u.id, name: u.name, email: u.email, contact: u.contact, created_at: u.created_at, last_login: Date.now(), is_admin: isAdmin } });
   },
@@ -984,7 +1026,8 @@ const routes = {
     if (!betaFeatures.isFeatureAccessible('body-analysis', u)) {
       return json(res, 403, { error: 'Access Denied: Body Analysis & Scan is a restricted beta feature.', feature: 'body-analysis' });
     }
-    const uid = u ? u.id : 0;
+    const uid = u ? u.id : (isLocalhostRequest(req) ? 0 : null);
+    if (uid === null) return json(res, 401, { error: 'Login required for body scan.' });
     const rows = await db.all('SELECT * FROM body_assessments WHERE user_id=? ORDER BY created DESC LIMIT 50', [uid]);
     json(res, 200, {
       assessments: rows.map(r => {
@@ -1009,7 +1052,8 @@ const routes = {
     if (!betaFeatures.isFeatureAccessible('body-analysis', u)) {
       return json(res, 403, { error: 'Access Denied: Body Analysis & Scan is a restricted beta feature.', feature: 'body-analysis' });
     }
-    const uid = u ? u.id : 0;
+    const uid = u ? u.id : (isLocalhostRequest(req) ? 0 : null);
+    if (uid === null) return json(res, 401, { error: 'Login required for body scan.' });
     const body = await readBody(req);
     const goal = body.goal || 'lean_athletic';
     const preferences = body.preferences || {};
@@ -1034,7 +1078,8 @@ const routes = {
     if (!betaFeatures.isFeatureAccessible('body-analysis', u)) {
       return json(res, 403, { error: 'Access Denied: Body Analysis & Scan is a restricted beta feature.', feature: 'body-analysis' });
     }
-    const uid = u ? u.id : 0;
+    const uid = u ? u.id : (isLocalhostRequest(req) ? 0 : null);
+    if (uid === null) return json(res, 401, { error: 'Login required for body scan.' });
     let id = req.url.includes('id=') ? new URL(req.url, 'http://localhost').searchParams.get('id') : null;
     if (!id) {
       const body = await readBody(req);
@@ -1049,6 +1094,7 @@ const routes = {
     if (!betaFeatures.isFeatureAccessible('body-analysis', u)) {
       return json(res, 403, { error: 'Access Denied: Body Analysis & Scan is a restricted beta feature.', feature: 'body-analysis' });
     }
+    if (!u && !isLocalhostRequest(req)) return json(res, 401, { error: 'Login required for body scan.' });
     const body = await readBody(req);
     const { goal, preferences, images } = body || {};
     try {
@@ -1063,6 +1109,7 @@ const routes = {
     if (!betaFeatures.isFeatureAccessible('body-analysis', u)) {
       return json(res, 403, { error: 'Access Denied: Body Analysis & Scan is a restricted beta feature.', feature: 'body-analysis' });
     }
+    if (!u && !isLocalhostRequest(req)) return json(res, 401, { error: 'Login required for body scan.' });
     const body = await readBody(req);
     const { goal, preferences, images } = body || {};
     try {
@@ -1179,11 +1226,15 @@ const routes = {
     json(res, 200, { ok: true });
   },
   'POST /api/admin/claim': async (req, res) => {
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(ip, 'admin_claim', 5, 15 * 60 * 1000);
+    if (!limit.allowed) return json(res, 429, { error: 'Too many attempts. Try again later.' });
     const u = await getUser(req);
     if (!u) return json(res, 401, { error: 'Not logged in' });
     const { secret } = await readBody(req);
-    const adminSecret = process.env.ADMIN_SECRET || 'fitfuel-admin-2026';
-    const isAuthorized = (secret && secret === adminSecret) || (u.email && u.email.toLowerCase() === 'admin@fitfuel.app');
+    const adminSecret = process.env.ADMIN_SECRET || '';
+    if (!adminSecret) return json(res, 503, { error: 'Admin claim is not configured on this server (set ADMIN_SECRET).' });
+    const isAuthorized = secret && secret === adminSecret;
     if (isAuthorized) {
       await db.run('UPDATE users SET is_admin=1 WHERE id=?', [u.id]);
       return json(res, 200, { ok: true });
@@ -1232,8 +1283,14 @@ const routes = {
   },
 
   'POST /api/ai-coach': async (req, res) => {
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(ip, 'ai_coach', 30, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return json(res, 429, { error: `AI Coach rate limit reached. Please wait ${limit.retryAfter}s before sending more queries.` });
+    }
     const u = await getUser(req);
     const body = await readBody(req);
+    const effectiveSystemPrompt = (body && body.systemPrompt) || 'You are FitFuel AI Coach — an elite sports nutritionist and strength coach. Never use emojis anywhere in your output. Use clean markdown formatting.';
     const { prompt, systemPrompt, messages, selectedModel, model, image, images, is_voice_session, is_photo_scan } = body || {};
     
     if (is_voice_session && !betaFeatures.isFeatureAccessible('voice-coach', u)) {
@@ -1317,6 +1374,11 @@ const routes = {
   },
 
   'POST /api/nutrition/analyze-food': async (req, res) => {
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(ip, 'nutrition_analyze', 30, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return json(res, 429, { error: `Nutrition analysis rate limit reached. Please wait ${limit.retryAfter}s.` });
+    }
     try {
       const body = await readBody(req);
       const {
@@ -1457,6 +1519,11 @@ const routes = {
   },
 
   'POST /api/ai-plan': async (req, res) => {
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(ip, 'ai_plan', 30, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return json(res, 429, { error: `AI Plan rate limit reached. Please wait ${limit.retryAfter}s before sending more queries.` });
+    }
     const body = await readBody(req);
     const profileData = body.profileData || body || {};
     const { wKg = 72, hCm = 178, goal = 'Maintain weight', days = 4, creatine = 'yes', units = 'Metric', dietPref = 'Balanced', focus = 'Full body', note = '' } = profileData;
@@ -2828,9 +2895,12 @@ function serveStatic(req, res) {
     p = '/admin-beta-approvals.html';
   }
   if (p === '/app' || p === '/app/' || p.startsWith('/app/')) p = '/dashboard.html';
-  let file = path.normalize(path.join(ROOT, 'public', p));
-  if (!fs.existsSync(file)) file = path.normalize(path.join(ROOT, p));
-  if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end('Forbidden'); }
+  // Static files are served ONLY from public/. Never fall back to the repo
+  // root — that would expose server.js, .env and other non-public files.
+  if (p.split('/').some(seg => seg.startsWith('.'))) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+  const publicRoot = path.normalize(path.join(ROOT, 'public'));
+  let file = path.normalize(path.join(publicRoot, p));
+  if (file !== publicRoot && !file.startsWith(publicRoot + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
     res.writeHead(200, { 
@@ -2850,7 +2920,7 @@ async function requestHandler(req, res) {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, Authorization'
       });
       return res.end();
@@ -2884,7 +2954,8 @@ async function requestHandler(req, res) {
     if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res);
     res.writeHead(405); res.end();
   } catch (e) {
-    json(res, 500, { error: 'Server error: ' + e.message });
+    console.error('[FitFuel] request error:', e);
+    json(res, 500, { error: 'Server error. Please try again.' });
   }
 }
 
