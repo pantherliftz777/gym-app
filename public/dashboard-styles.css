@@ -7194,6 +7194,7 @@ html.dark .ba-rec-card {
   --glass-text-primary: #0f172a;
   --glass-text-secondary: #475569;
   --glass-text-muted: #64748b;
+  --glass-font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
 
   /* Accents */
   --glass-accent-blue: #2563eb;
@@ -7864,12 +7865,8 @@ html.dark .stronger-you-hero-card, [data-theme="dark"] .stronger-you-hero-card {
    MASTER TYPOGRAPHY & DARK MODE CONTRAST ENFORCEMENT
    Ensures 100% font clarity, readability, and contrast across all elements.
    ========================================================================== */
-:root {
-  --glass-text-primary: #0f172a;
-  --glass-text-secondary: #475569;
-  --glass-text-muted: #64748b;
-  --glass-font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
-}
+/* Text tokens + --glass-font-family consolidated into the master :root above
+   (the duplicate block that used to live here had identical values). */
 
 body, button, input, select, textarea {
   font-family: var(--glass-font-family) !important;

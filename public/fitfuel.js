@@ -6245,6 +6245,69 @@ function renderFeaturesView() {
 }
 
 let wearableAnimInterval = null;
+let wearableBleDevice = null;
+
+function wearableIsConnected() {
+  return !!(wearableBleDevice && wearableBleDevice.gatt && wearableBleDevice.gatt.connected);
+}
+
+async function connectWearableBLE() {
+  const bpmEl = $('#liveWearableBpm');
+  const hrvEl = $('#liveWearableHrv');
+  const toggleBtn = $('#toggleWearableBleBtn');
+  if (!navigator.bluetooth) {
+    throw new Error('Web Bluetooth is not available in this browser (try Chrome/Edge on localhost or HTTPS).');
+  }
+  const device = await navigator.bluetooth.requestDevice({
+    filters: [{ services: ['heart_rate'] }],
+    optionalServices: ['heart_rate']
+  });
+  const server = await device.gatt.connect();
+  const service = await server.getPrimaryService('heart_rate');
+  const characteristic = await service.getCharacteristic('heart_rate_measurement');
+  await characteristic.startNotifications();
+  wearableBleDevice = device;
+  characteristic.addEventListener('characteristicvaluechanged', (event) => {
+    const data = event.target.value;
+    if (!data || data.byteLength < 2) return;
+    const flags = data.getUint8(0);
+    const is16 = (flags & 0x01) !== 0;
+    const bpm = is16 ? data.getUint16(1, true) : data.getUint8(1);
+    let offset = is16 ? 3 : 2;
+    if (flags & 0x08) { // RR intervals present (1/1024 s units)
+      const rrMs = data.getUint16(offset, true) * 1000 / 1024;
+      if (hrvEl && Number.isFinite(rrMs) && rrMs > 0) hrvEl.textContent = String(Math.round(rrMs));
+    }
+    if (bpmEl) bpmEl.textContent = String(bpm);
+  });
+  device.addEventListener('gattserverdisconnected', () => {
+    wearableBleDevice = null;
+    if (toggleBtn) { toggleBtn.textContent = 'Connect Heart-Rate Device'; toggleBtn.style.background = '#27272a'; toggleBtn.style.color = '#fff'; }
+    if (bpmEl) bpmEl.textContent = '--';
+    if (hrvEl) hrvEl.textContent = '--';
+    toast('Wearable disconnected.');
+  });
+  if (toggleBtn) {
+    toggleBtn.textContent = `Connected (${device.name || 'Heart-rate device'})`;
+    toggleBtn.style.background = '#10b981';
+    toggleBtn.style.color = '#09090b';
+  }
+  toast(`Connected to ${device.name || 'heart-rate device'} via Bluetooth.`);
+}
+
+function disconnectWearableBLE() {
+  const bpmEl = $('#liveWearableBpm');
+  const hrvEl = $('#liveWearableHrv');
+  const toggleBtn = $('#toggleWearableBleBtn');
+  if (wearableBleDevice && wearableBleDevice.gatt && wearableBleDevice.gatt.connected) {
+    wearableBleDevice.gatt.disconnect();
+  }
+  wearableBleDevice = null;
+  if (toggleBtn) { toggleBtn.textContent = 'Connect Heart-Rate Device'; toggleBtn.style.background = '#27272a'; toggleBtn.style.color = '#fff'; }
+  if (bpmEl) bpmEl.textContent = '--';
+  if (hrvEl) hrvEl.textContent = '--';
+}
+
 function renderWearablesView() {
   const bpmEl = $('#liveWearableBpm');
   const hrvEl = $('#liveWearableHrv');
@@ -6256,23 +6319,33 @@ function renderWearablesView() {
     ecgBars.innerHTML = heights.map(h => `<div class="live-ecg-bar" style="width:5px;height:${h}%;background:#f87171;border-radius:99px;transition:height 0.2s ease;"></div>`).join('');
   }
 
+  // Honest state: no device = no fabricated vitals.
+  if (!wearableIsConnected()) {
+    if (bpmEl) bpmEl.textContent = '--';
+    if (hrvEl) hrvEl.textContent = '--';
+  }
+
   if (toggleBtn) {
-    toggleBtn.onclick = () => {
-      const isConn = toggleBtn.textContent.includes('Connected');
-      if (isConn) {
-        toggleBtn.textContent = 'Connect Apple Watch / Whoop';
-        toggleBtn.style.background = '#27272a';
-        toggleBtn.style.color = '#fff';
-        if (bpmEl) bpmEl.textContent = '--';
-        if (hrvEl) hrvEl.textContent = '--';
+    toggleBtn.onclick = async () => {
+      if (wearableIsConnected()) {
+        disconnectWearableBLE();
         toast('Device disconnected.');
-      } else {
-        toggleBtn.textContent = '✓ Connected (Apple Watch Ultra 2)';
-        toggleBtn.style.background = '#10b981';
-        toggleBtn.style.color = '#09090b';
-        if (bpmEl) bpmEl.textContent = '152';
-        if (hrvEl) hrvEl.textContent = '68';
-        toast('Apple Watch Ultra 2 connected via BLE.');
+        return;
+      }
+      toggleBtn.disabled = true;
+      const original = toggleBtn.textContent;
+      toggleBtn.textContent = 'Searching…';
+      try {
+        await connectWearableBLE();
+      } catch (err) {
+        toggleBtn.textContent = original;
+        if (err && err.name === 'NotFoundError') {
+          toast('No device selected.');
+        } else {
+          toast('Bluetooth connection failed: ' + (err.message || err));
+        }
+      } finally {
+        toggleBtn.disabled = false;
       }
     };
   }
@@ -6280,13 +6353,12 @@ function renderWearablesView() {
   if (!wearableAnimInterval) {
     wearableAnimInterval = setInterval(() => {
       if (activeView !== 'wearables') return;
-      if (bpmEl && bpmEl.textContent !== '--') {
-        const nextBpm = 148 + Math.floor(Math.random() * 8);
-        bpmEl.textContent = nextBpm;
-      }
+      if (!wearableIsConnected()) return; // bars stay static until a real device streams
+      const bpmNow = bpmEl ? Number(bpmEl.textContent) : 0;
       const bars = $$('#wearableViewEcgBars .live-ecg-bar');
-      bars.forEach(b => {
-        b.style.height = (25 + Math.floor(Math.random() * 70)) + '%';
+      const base = bpmNow > 0 ? Math.min(95, 25 + bpmNow / 3) : 30;
+      bars.forEach((b, i) => {
+        b.style.height = Math.max(8, Math.min(100, Math.round(base + ((i * 37 + bpmNow) % 31) - 15))) + '%';
       });
     }, 600);
   }
@@ -6309,6 +6381,7 @@ function renderMealPrepView() {
       { name: 'High-Protein Greek Yogurt Parfait', p: Math.round(targetG * 0.10), c: 25, f: 5, items: ['200g Non-fat Greek yogurt', '15g Chia seeds', 'Handful crushed almonds'] }
     ];
 
+    grid._mealPrepMeals = meals;
     grid.innerHTML = meals.map(m => `
       <div class="panel" style="padding:18px;border-radius:14px;border:1px solid var(--glass-border);background:var(--glass-surface);">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
@@ -6332,7 +6405,25 @@ function renderMealPrepView() {
 
   if (exportBtn) {
     exportBtn.onclick = () => {
-      toast('Weekly high-protein grocery list exported to Instacart basket!');
+      const meals = (grid && grid._mealPrepMeals) || [];
+      const targetG = slider ? slider.value : 150;
+      const lines = [`FitFuel Grocery List — ${targetG}g protein/day target`, ''];
+      if (!meals.length) { toast('Nothing to export yet — adjust the slider first.'); return; }
+      meals.forEach(m => {
+        lines.push(`${m.name} (${m.p}g P · ${m.c}g C · ${m.f}g F)`);
+        m.items.forEach(item => lines.push(`  - ${item}`));
+        lines.push('');
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'fitfuel-grocery-list.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast('Grocery list downloaded.');
     };
   }
 }
@@ -9907,7 +9998,7 @@ function renderActivityView() {
 }
 
 function updatePedometerUI() {
-  const steps = Number(localStorage.getItem('fitfuel_steps')) || 7420;
+  const steps = Number(localStorage.getItem('fitfuel_steps')) || 0;
   const distKm = (steps * 0.00075).toFixed(2);
   const activeKcal = Math.round(steps * 0.04);
   const floors = Math.floor(steps / 900);
@@ -9929,12 +10020,12 @@ function updatePedometerUI() {
 
 if ($('#pedometerSimulateBtn')) {
   $('#pedometerSimulateBtn').onclick = () => {
-    let steps = Number(localStorage.getItem('fitfuel_steps')) || 7420;
+    let steps = Number(localStorage.getItem('fitfuel_steps')) || 0;
     steps += 500;
     localStorage.setItem('fitfuel_steps', steps);
     updatePedometerUI();
     soundFX.pop();
-    toast(`Sensor sync: +500 steps added (${steps.toLocaleString()} total)`);
+    toast(`Manual entry: +500 steps added (${steps.toLocaleString()} total) — no sensor connected`);
   };
 }
 
@@ -9984,35 +10075,26 @@ function startGpsTracking() {
         }
       },
       (err) => {
-        simulateGpsStep();
+        gpsWatchId = null;
+        const st = $('#gpsLiveStatusText');
+        if (st) st.textContent = 'GPS unavailable \u2014 check location permission';
+        toast('GPS unavailable: ' + (err.message || 'location permission denied') + '. No route is being recorded.');
       },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 8000 }
     );
   } else {
-    simulateGpsStep();
+    const st = $('#gpsLiveStatusText');
+    if (st) st.textContent = 'GPS not supported on this device';
+    toast('GPS is not supported on this device. No route is being recorded.');
   }
 
-  // Interval simulation fallback if stationary
-  window._gpsSimInterval = setInterval(() => {
-    if (gpsState === 'RECORDING' && gpsCoords.length === 0) {
-      simulateGpsStep();
-    }
-  }, 3000);
-
   soundFX.complete();
-  toast('Live GPS activity started! Tracking pace, distance & route.');
-}
-
-function simulateGpsStep() {
-  const baseLat = 19.0760;
-  const baseLng = 72.8777;
-  const count = gpsCoords.length;
-  const lat = baseLat + (count * 0.00015) + (Math.sin(count * 0.4) * 0.00008);
-  const lng = baseLng + (count * 0.00012) + (Math.cos(count * 0.4) * 0.00006);
-  addGpsCoordinate(lat, lng, 2.5);
+  toast('GPS recording started \u2014 waiting for a location fix\u2026');
 }
 
 function addGpsCoordinate(lat, lng, speed) {
+  const stEl = $('#gpsLiveStatusText');
+  if (stEl && stEl.textContent !== 'Live GPS Recording') stEl.textContent = 'Live GPS Recording';
   if (gpsCoords.length > 0) {
     const prev = gpsCoords[gpsCoords.length - 1];
     const dist = calculateHaversineDistance(prev.lat, prev.lng, lat, lng);
@@ -10088,6 +10170,12 @@ async function finishGpsTracking() {
   clearInterval(window._gpsSimInterval);
   if (gpsWatchId) navigator.geolocation.clearWatch(gpsWatchId);
 
+  if (!gpsCoords.length) {
+    toast('No GPS route was recorded, so this session was not saved.');
+    resetGpsTracking();
+    return;
+  }
+
   const met = MET_VALUES[gpsMode] || 4.0;
   const userWeight = (profile && profile.wKg) || 72;
   const activeHours = gpsElapsedSec / 3600;
@@ -10126,7 +10214,7 @@ async function finishGpsTracking() {
 
   // Update pedometer
   const addSteps = Math.round(gpsDistanceKm / 0.00075);
-  let curSteps = Number(localStorage.getItem('fitfuel_steps')) || 7420;
+  let curSteps = Number(localStorage.getItem('fitfuel_steps')) || 0;
   localStorage.setItem('fitfuel_steps', curSteps + addSteps);
   updatePedometerUI();
 
@@ -10658,6 +10746,8 @@ window.postureExercise = postureExercise;
 let postureAudioEnabled = true;
 let postureFacingMode = 'user';
 let isPostureDemoMode = false;
+let posturePoseReady = false;
+let poseSendBusy = false;
 
 function renderPostureView() {
   renderPostureHistory();
@@ -10684,6 +10774,7 @@ async function startPostureCamera(isDemo = false) {
 
   if (isDemo) {
     isPostureDemoMode = true;
+    posturePoseReady = false;
     if (video) {
       video.srcObject = null;
       video.style.display = 'none';
@@ -10741,6 +10832,27 @@ async function startPostureCamera(isDemo = false) {
     postureState = 'STANDING';
     if ($('#postureRepDisplay')) $('#postureRepDisplay').textContent = '0';
 
+    // Real pose detection: initialise MediaPipe Pose (CDN) when available.
+    posturePoseReady = false;
+    if (window.FitFuelPostureAI && typeof window.Pose !== 'undefined') {
+      try {
+        const okInit = await window.FitFuelPostureAI.initPosePipeline(video, canvas, (analysis) => {
+          if (analysis && typeof analysis.angle === 'number') {
+            postureAngles.push(analysis.angle);
+            if ($('#postureAngleText')) $('#postureAngleText').textContent = `Knee: ${analysis.angle}\u00B0`;
+            evaluateSquatState(analysis.angle);
+          }
+        });
+        posturePoseReady = !!okInit;
+      } catch (e) { posturePoseReady = false; }
+    }
+    if (!posturePoseReady) {
+      const cueEl = $('#postureCueText');
+      if (cueEl) cueEl.textContent = 'Pose AI unavailable \u2014 showing simulated skeleton';
+      const lblEl = $('#postureStateLabel');
+      if (lblEl) lblEl.textContent = 'SIMULATION';
+    }
+
     runPostureAnalysisLoop();
     speakPostureCue('Camera active. Step back so your full body is visible.');
     toast('Camera active! Stand in frame to track your squat depth.');
@@ -10758,6 +10870,11 @@ async function startPostureCamera(isDemo = false) {
 }
 
 function stopPostureCamera() {
+  posturePoseReady = false;
+  poseSendBusy = false;
+  if (window.FitFuelPostureAI && typeof window.FitFuelPostureAI.stopPose === 'function') {
+    try { window.FitFuelPostureAI.stopPose(); } catch (e) {}
+  }
   if (postureAnimId) {
     cancelAnimationFrame(postureAnimId);
     postureAnimId = null;
@@ -10831,8 +10948,18 @@ function runPostureAnalysisLoop() {
     if (video && (video.readyState >= 2 || video.readyState === video.HAVE_ENOUGH_DATA)) {
       canvas.width = video.videoWidth || 640;
       canvas.height = video.videoHeight || 480;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      analyzePostureFrame(ctx, canvas.width, canvas.height);
+      if (posturePoseReady && window.FitFuelPostureAI && typeof window.FitFuelPostureAI.sendFrame === 'function') {
+        // Real landmarks: MediaPipe draws the skeleton and reports the knee
+        // angle via the initPosePipeline callback. Send one frame at a time.
+        if (!poseSendBusy) {
+          poseSendBusy = true;
+          window.FitFuelPostureAI.sendFrame(video).catch(() => {}).finally(() => { poseSendBusy = false; });
+        }
+      } else {
+        // Pose AI unavailable: explicitly-labelled simulated skeleton only.
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        analyzePostureFrame(ctx, canvas.width, canvas.height);
+      }
     }
     postureAnimId = requestAnimationFrame(step);
   }
@@ -10950,17 +11077,18 @@ function speakPostureCue(text) {
 }
 
 async function savePostureSession() {
-  const avgAngle = postureAngles.length > 0
+  const hasFrames = postureAngles.length > 0;
+  const avgAngle = hasFrames
     ? Math.round(postureAngles.reduce((a, b) => a + b, 0) / postureAngles.length)
-    : 92;
-  const score = Math.min(100, Math.max(80, 100 - (postureWarnings * 5)));
+    : 0;
+  const score = hasFrames ? Math.max(0, Math.min(100, 100 - (postureWarnings * 5))) : 0;
 
   const sessionData = {
     exercise: $('#postureExerciseSelect') ? $('#postureExerciseSelect').value : 'squat',
     reps_count: postureReps,
     form_score: score,
     avg_depth_angle: avgAngle,
-    notes: `${postureReps} reps completed with ${score}% form quality rating`
+    notes: `${postureReps} reps completed with ${score}% form quality rating${isPostureDemoMode ? ' (demo simulation)' : ''}${hasFrames ? '' : ' (no pose frames captured)'}`
   };
 
   try {
@@ -12032,7 +12160,9 @@ function initInteractiveHeroAndAppButtons() {
     if (typeof toast === 'function') toast('Live Walk / Run GPS started');
   };
   if ($('#actQaStepCounter')) $('#actQaStepCounter').onclick = () => {
-    if (typeof toast === 'function') toast('Sensor Pedometer active · 8,432 steps recorded today');
+    const stepsToday = Number(localStorage.getItem('fitfuel_steps')) || 0;
+    if (typeof updatePedometerUI === 'function') updatePedometerUI();
+    if (typeof toast === 'function') toast(`Steps today: ${stepsToday.toLocaleString()} (manual entries + finished GPS sessions)`);
   };
   if ($('#actQaCameraPosture')) $('#actQaCameraPosture').onclick = () => switchView('posture');
   if ($('#actQaExerciseForm')) $('#actQaExerciseForm').onclick = () => switchView('posture');

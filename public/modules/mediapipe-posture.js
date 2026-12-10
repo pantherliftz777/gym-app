@@ -150,6 +150,18 @@
     }
   }
 
+  async function sendFrame(videoEl) {
+    if (!poseDetector || !videoEl || videoEl.readyState < 2) return;
+    await poseDetector.send({ image: videoEl });
+  }
+
+  function stopPose() {
+    try { if (poseDetector && typeof poseDetector.close === 'function') poseDetector.close(); } catch (e) {}
+    poseDetector = null;
+    isPoseRunning = false;
+    resetReps();
+  }
+
   function resetReps() {
     repCount = 0;
     repState = 'standing';
@@ -161,6 +173,8 @@
       analyzeSquat,
       drawSkeleton,
       initPosePipeline,
+      sendFrame,
+      stopPose,
       resetReps,
       getReps: () => repCount
     };

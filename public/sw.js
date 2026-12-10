@@ -35,10 +35,10 @@ const STATIC_ASSETS = [
   '/modules/hero-carousel.js',
   '/modules/persona-switcher.js',
   '/modules/landing-controller.js',
-  '/assets/hero-carousel/hero-01.png',
-  '/assets/hero-carousel/hero-02.png',
-  '/assets/hero-carousel/hero-03.png',
-  '/assets/hero-carousel/hero-04.png'
+  '/images/fitfuel-workout-action.jpg',
+  '/images/salmon-bowl.jpg',
+  '/images/greek-yogurt.jpg',
+  '/images/workout-rdl.jpg'
 ];
 
 self.addEventListener('install', event => {
