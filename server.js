@@ -333,9 +333,9 @@ async function ensureBetaTable() {
           CREATE INDEX IF NOT EXISTS idx_beta_app_status ON beta_applications(status);
         `);
 
-        // Check if table has seed data
+        // Check if table has seed data (demo seeds are dev-only, never in production)
         const countRow = await db.get('SELECT COUNT(*) as count FROM beta_applications');
-        if (!countRow || Number(countRow.count) === 0) {
+        if (process.env.NODE_ENV !== 'production' && (!countRow || Number(countRow.count) === 0)) {
           const nowIso = new Date().toISOString();
           const pastIso = new Date(Date.now() - 86400000 * 2).toISOString();
           await db.run(

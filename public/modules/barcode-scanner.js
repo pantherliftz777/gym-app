@@ -9,8 +9,8 @@
       name: 'Skippy Natural Creamy Peanut Butter',
       brand: 'Hormel Foods',
       servingSize: '32g (2 tbsp)',
-      mfgDate: '15 Aug 2026',
-      expiryDate: '15 Aug 2027 (12 months shelf-life)',
+      mfgDate: 'Not listed',
+      expiryDate: 'Not listed',
       calories: 190,
       protein: 7,
       carbs: 6,
@@ -18,7 +18,7 @@
       sugar: 3,
       sodium: 150,
       ingredients: 'Roasted Peanuts, Sugar, Palm Oil, Salt.',
-      allergens: ['Peanuts / Nuts', 'Dairy-Free', 'Gluten-Free'],
+      allergens: ['Peanuts / Nuts'],
       imageUrl: null
     },
     '8901030922855': {
@@ -26,8 +26,8 @@
       name: 'Epigamia Natural Greek Yogurt High-Protein',
       brand: 'Drums Food International',
       servingSize: '100g Cup',
-      mfgDate: '25 Oct 2026',
-      expiryDate: '20 Nov 2026 (Fresh Dairy)',
+      mfgDate: 'Not listed',
+      expiryDate: 'Not listed',
       calories: 90,
       protein: 8.5,
       carbs: 5.5,
@@ -43,8 +43,8 @@
       name: 'Quaker Old Fashioned 100% Whole Rolled Oats',
       brand: 'Quaker Oats Co.',
       servingSize: '40g (1/2 cup)',
-      mfgDate: '10 Jul 2026',
-      expiryDate: '10 Jul 2027 (12 months shelf-life)',
+      mfgDate: 'Not listed',
+      expiryDate: 'Not listed',
       calories: 150,
       protein: 5,
       carbs: 27,
@@ -60,8 +60,8 @@
       name: 'Gold Standard 100% Whey Protein Double Rich Chocolate',
       brand: 'Optimum Nutrition (ON)',
       servingSize: '30.4g (1 scoop)',
-      mfgDate: '01 Jun 2026',
-      expiryDate: '01 Jun 2028 (24 months shelf-life)',
+      mfgDate: 'Not listed',
+      expiryDate: 'Not listed',
       calories: 120,
       protein: 24,
       carbs: 3,
@@ -77,8 +77,8 @@
       name: 'Amul High Protein Lassi Rose Refreshment',
       brand: 'GCMMF - Amul',
       servingSize: '200ml Tetrapack',
-      mfgDate: '10 Oct 2026',
-      expiryDate: '10 Apr 2027 (6 months shelf-life)',
+      mfgDate: 'Not listed',
+      expiryDate: 'Not listed',
       calories: 130,
       protein: 15,
       carbs: 11,
@@ -94,8 +94,8 @@
       name: 'Kellogg\'s Special K High Protein Cereal',
       brand: 'Kellogg Company',
       servingSize: '60g Serving',
-      mfgDate: '01 Sep 2026',
-      expiryDate: '01 Sep 2027 (12 months shelf-life)',
+      mfgDate: 'Not listed',
+      expiryDate: 'Not listed',
       calories: 210,
       protein: 15,
       carbs: 39,
@@ -188,7 +188,7 @@
 
           const name = p.product_name || p.product_name_en || p.generic_name || 'Inspected Food Product';
           const brand = p.brands || 'Commercial Nutrition Brand';
-          const calories = Math.round(nutriments['energy-kcal_100g'] || (nutriments['energy_100g'] ? nutriments['energy_100g'] / 4.184 : 150));
+          const calories = Math.round(nutriments['energy-kcal_100g'] || (nutriments['energy_100g'] ? nutriments['energy_100g'] / 4.184 : 0));
           const protein = Math.round((nutriments['proteins_100g'] || 0) * 10) / 10;
           const carbs = Math.round((nutriments['carbohydrates_100g'] || 0) * 10) / 10;
           const fats = Math.round((nutriments['fat_100g'] || 0) * 10) / 10;
@@ -203,9 +203,9 @@
             name: `${name}`,
             brand: brand,
             servingSize: serving,
-            mfgDate: '10 Aug 2026 (Batch Verified)',
-            expiryDate: '10 Aug 2027 (Standard 12m shelf-life)',
-            calories: calories || 120,
+            mfgDate: p.manufacturing_date || 'Not listed',
+            expiryDate: p.expiration_date || 'Not listed',
+            calories: calories || 0,
             protein: protein,
             carbs: carbs,
             fats: fats,
@@ -221,22 +221,24 @@
       console.warn('[FitFuel Barcode] OpenFoodFacts lookup timed out or failed:', apiErr.message);
     }
 
-    // 3. Sensible Offline Heuristic Fallback for valid barcode digits
+    // 3. Not found: return an honest sentinel — never invent nutrition data,
+    // dates, or allergen claims for an unknown barcode.
     return {
+      notFound: true,
       barcode: cleanCode,
-      name: `Verified Food Product #${cleanCode.slice(-4)}`,
-      brand: 'Certified Nutritional Packaging',
-      servingSize: '100g (Standard Portion)',
-      mfgDate: '01 Sep 2026',
-      expiryDate: '01 Sep 2027 (12 months shelf-life)',
-      calories: 185,
-      protein: 12.5,
-      carbs: 22.0,
-      fats: 5.5,
-      sugar: 3.5,
-      sodium: 95,
-      ingredients: 'Whole Food Blend, Fortified Micronutrients, Natural Flavors, Sea Salt.',
-      allergens: ['Gluten-Free', 'Manufactured in an inspected facility'],
+      name: 'Product not found',
+      brand: 'Not in Open Food Facts',
+      servingSize: '\u2014',
+      mfgDate: 'Not listed',
+      expiryDate: 'Not listed',
+      calories: 0,
+      protein: 0,
+      carbs: 0,
+      fats: 0,
+      sugar: 0,
+      sodium: 0,
+      ingredients: 'This product was not found and no nutrition data is available. Enter the macros manually from the label.',
+      allergens: ['Unknown \u2014 check the label'],
       imageUrl: null
     };
   }
@@ -699,6 +701,11 @@
 
     try {
       const product = await fetchProductByBarcode(barcode);
+      if (product && product.notFound) {
+        if (statusEl) statusEl.textContent = 'Product not found in Open Food Facts. Check the digits, or enter macros manually from the label.';
+        if (typeof toast === 'function') toast('Product not found — no verified nutrition data for this barcode.');
+        return;
+      }
       activeProduct = product;
       renderProductInspectionDetails(product);
       if (statusEl) statusEl.textContent = '';

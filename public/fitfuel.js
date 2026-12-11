@@ -2146,6 +2146,58 @@ function getTodayLog() {
   return (log && Array.isArray(log[d])) ? log[d] : [];
 }
 
+function updateNotificationCards() {
+  const wrap = $('#notificationListWrap');
+  if (!wrap) return;
+  const todayKey = today();
+  let active = 0;
+
+  const waterMl = (water && water.date === todayKey) ? (Number(water.ml) || 0) : 0;
+  const goalMl = profile.wKg ? Math.round(profile.wKg * 35 / 250) * 250 : 2500;
+  const wCard = $('#notifCardWater');
+  if (wCard) {
+    const met = waterMl >= goalMl;
+    wCard.style.display = met ? 'none' : 'flex';
+    const t = $('#notifWaterText');
+    if (t) t.textContent = `You've logged ${waterMl.toLocaleString()} ml of your ${goalMl.toLocaleString()} ml hydration goal today.`;
+    if (!met) active++;
+  }
+
+  const steps = Number(localStorage.getItem('fitfuel_steps')) || 0;
+  const sCard = $('#notifCardSteps');
+  if (sCard) {
+    const done = steps >= 10000;
+    sCard.style.display = done ? 'none' : 'flex';
+    const t = $('#notifStepsText');
+    if (t) t.textContent = steps > 0
+      ? `${steps.toLocaleString()} steps recorded today \u2014 keep moving toward 10,000.`
+      : 'No steps recorded yet today. Start a GPS walk/run or add steps manually from the Activity view.';
+    if (!done) active++;
+  }
+
+  let doneToday = false;
+  try { doneToday = (workoutsDone || []).some(w => w && w.date === todayKey); } catch (e) {}
+  const woCard = $('#notifCardWorkout');
+  if (woCard) {
+    woCard.style.display = doneToday ? 'none' : 'flex';
+    const t = $('#notifWorkoutText');
+    const meta = $('#notifWorkoutMeta');
+    let nextName = null;
+    try {
+      const p = (typeof plan !== 'undefined') ? plan : null;
+      if (p && Array.isArray(p.split) && p.split[0] && Array.isArray(p.split[0].list) && p.split[0].list[0]) nextName = p.split[0].list[0];
+    } catch (e) {}
+    if (t) t.textContent = nextName
+      ? `Up next: ${nextName}. Form camera and coaching cues are ready.`
+      : 'No workout logged today yet. Pick one from the library to get started.';
+    if (meta) meta.textContent = 'Today';
+    if (!doneToday) active++;
+  }
+
+  const sum = $('#notifStatusSummary');
+  if (sum) sum.textContent = active ? `${active} active reminder${active === 1 ? '' : 's'} today` : 'All caught up \u2014 nothing pending';
+}
+
 function renderDashboard() {
   const entries = getTodayLog();
   const totalKcal = Math.round(entries.reduce((a, b) => a + (Number(b.k) || Number(b.calories) || 0), 0));
@@ -2197,12 +2249,12 @@ function renderDashboard() {
     $('#syAvatarDisplay').textContent = pName.split(' ').map(n=>n[0]).join('').slice(0, 2).toUpperCase() || 'JD';
   }
 
-  // 3D Body Composition Card Callouts
-  if ($('#bodyFatVal') && profile.bodyFat) $('#bodyFatVal').textContent = `${profile.bodyFat}%`;
-  if ($('#muscleMassVal') && profile.bodyFat && profile.wKg) {
-    $('#muscleMassVal').textContent = `${(profile.wKg * (1 - profile.bodyFat / 100)).toFixed(1)} kg`;
-  }
-  if ($('#bodyWaterVal') && profile.bodyWater) $('#bodyWaterVal').textContent = `${profile.bodyWater}%`;
+  // 3D Body Composition Card Callouts — honest empties until a scan exists
+  if ($('#bodyFatVal')) $('#bodyFatVal').textContent = profile.bodyFat ? `${profile.bodyFat}%` : '\u2014';
+  if ($('#bodyFatSub')) $('#bodyFatSub').textContent = profile.bodyFat ? (profile.bodyFat < 15 ? 'Athletic Range' : profile.bodyFat < 25 ? 'Healthy Range' : 'Above healthy range') : 'Run a body scan';
+  if ($('#muscleMassVal')) $('#muscleMassVal').textContent = (profile.bodyFat && profile.wKg) ? `${(profile.wKg * (1 - profile.bodyFat / 100)).toFixed(1)} kg` : '\u2014';
+  if ($('#muscleMassSub')) $('#muscleMassSub').textContent = (profile.bodyFat && profile.wKg) ? 'Lean mass estimate' : 'From body scan';
+  if ($('#bodyWaterVal')) $('#bodyWaterVal').textContent = profile.bodyWater ? `${profile.bodyWater}%` : '\u2014';
 
   // Water Intake & 12 Interactive Glasses
   const waterMl = (water && water.date === today()) ? (water.ml || 0) : 0;
@@ -2451,6 +2503,25 @@ function renderDashboard() {
   // Image 3 Metric 4: Weight — real profile weight only
   const displayWeight = profile.wKg || null;
   if ($('#metricV2WeightVal')) $('#metricV2WeightVal').textContent = displayWeight ? displayWeight : '—';
+  // Weight trend + target sub from the real weight log / profile target
+  const trendEl = $('#metricV2WeightTrend');
+  if (trendEl) {
+    const wlog = (typeof weightLog !== 'undefined' && Array.isArray(weightLog)) ? weightLog : [];
+    const firstW = wlog.length >= 2 ? Number(wlog[0].wKg) : NaN;
+    const lastW = wlog.length >= 2 ? Number(wlog[wlog.length - 1].wKg) : NaN;
+    if (Number.isFinite(firstW) && Number.isFinite(lastW)) {
+      const diff = Math.round((lastW - firstW) * 10) / 10;
+      trendEl.textContent = diff === 0 ? 'Steady' : `${diff > 0 ? '+' : ''}${diff} kg`;
+      trendEl.style.display = '';
+    } else {
+      trendEl.style.display = 'none';
+    }
+  }
+  const wSubEl = $('#metricV2WeightSub');
+  if (wSubEl) {
+    const tw = profile.targetWeight || profile.targetWKg;
+    wSubEl.textContent = tw ? `Target: ${tw} kg` : 'Set a target in Profile';
+  }
 
   // Image 3 Donut Center Calories
   if ($('#donutCenterKcal')) $('#donutCenterKcal').textContent = displayKcal.toLocaleString();
@@ -4970,7 +5041,13 @@ window.askAiAboutExercise = function(name, sub) {
 };
 
 if ($('#exerciseSearchInput')) {
-  $('#exerciseSearchInput').oninput = () => renderExerciseLibrary();
+  // Debounced: typing re-renders the full filtered grid — collapse keystroke
+  // bursts into one render instead of rebuilding ~1,300 cards per character.
+  let exerciseSearchTimer = null;
+  $('#exerciseSearchInput').oninput = () => {
+    clearTimeout(exerciseSearchTimer);
+    exerciseSearchTimer = setTimeout(() => renderExerciseLibrary(), 180);
+  };
 }
 
 /* ---------- My Foods View Rendering ---------- */
@@ -6239,7 +6316,8 @@ window.setBetaFeedbackStarRating = setBetaFeedbackStarRating;
 
 function renderFeaturesView() {
   const frame = $('#featuresShowcaseFrame');
-  if (frame && (!frame.src || frame.src.endsWith('/'))) {
+  // Lazy: only load the embedded features app when this view is first opened.
+  if (frame && (!frame.src || frame.src.includes('about:blank') || frame.src.endsWith('/'))) {
     frame.src = '/features';
   }
 }
@@ -6352,6 +6430,13 @@ function renderWearablesView() {
 
   if (!wearableAnimInterval) {
     wearableAnimInterval = setInterval(() => {
+      if (activeView !== 'wearables' && !wearableIsConnected()) {
+        // Nobody is watching and nothing is streaming: stop the timer entirely
+        // (it is recreated on the next wearables visit).
+        clearInterval(wearableAnimInterval);
+        wearableAnimInterval = null;
+        return;
+      }
       if (activeView !== 'wearables') return;
       if (!wearableIsConnected()) return; // bars stay static until a real device streams
       const bpmNow = bpmEl ? Number(bpmEl.textContent) : 0;
@@ -11934,6 +12019,7 @@ function initInteractiveHeroAndAppButtons() {
       if (e.target.closest('#syHeroBellBtn, #dashBellBtn, #topNotificationBtn')) {
         e.preventDefault();
         if (soundFX && soundFX.pop) soundFX.pop();
+        if (typeof updateNotificationCards === 'function') updateNotificationCards();
         openModal('#notificationModal');
         return;
       }

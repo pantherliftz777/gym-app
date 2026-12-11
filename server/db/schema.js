@@ -85,8 +85,12 @@ async function initDatabaseSchema(db) {
     // 3. Ensure beta_feedback table exists
     await db.exec(DDL_BETA_FEEDBACK_TABLE);
 
-    // 4. Seed demo users and default entitlements if empty
+    // 4. Seed demo users and default entitlements if empty (dev/localhost only —
+    // demo personas must never be seeded into a production database)
     try {
+      if (process.env.NODE_ENV === 'production') {
+        // skip demo seeds in production
+      } else {
       const existingUser = await db.get("SELECT id FROM users WHERE email = ?", ["admin@fitfuel.app"]);
       if (!existingUser) {
         await db.run(
@@ -166,6 +170,7 @@ async function initDatabaseSchema(db) {
         await db.run("INSERT OR IGNORE INTO beta_feedback (id, userId, userName, userEmail, featureId, rating, pros, cons, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", seed1);
         await db.run("INSERT OR IGNORE INTO beta_feedback (id, userId, userName, userEmail, featureId, rating, pros, cons, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", seed2);
         await db.run("INSERT OR IGNORE INTO beta_feedback (id, userId, userName, userEmail, featureId, rating, pros, cons, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", seed3);
+      }
       }
     } catch (seedErr) {
       console.warn("[initDatabaseSchema] Seed error:", seedErr.message);

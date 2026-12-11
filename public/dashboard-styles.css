@@ -13481,3 +13481,30 @@ body { background-attachment: scroll !important; }
 .solid-button { border-radius: 10px; box-shadow: none; }
 /* Section headings: tighter tracking for hierarchy */
 .page-content h1, .page-content h2 { letter-spacing: -0.02em; }
+
+/* ===== Post-login dimension consistency + nested-panel flattening ===== */
+/* Uniform control heights (content-aware: min-height only, explicit heights win upward) */
+.solid-button, .outline-button { min-height: 38px; }
+.solid-button.small, .outline-button.small { min-height: 32px; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select {
+  min-height: 40px;
+}
+textarea { min-height: 40px; }
+.icon-button { min-width: 38px; min-height: 38px; }
+/* Panels inside panels read as accidental nested boxes, especially on hover.
+   Flatten inner panels: no lift, no shadow, subtler border. */
+.panel .panel, .panel .metric-card-v2 {
+  box-shadow: none !important;
+  border-color: var(--glass-border-subtle, rgba(15, 23, 42, 0.08)) !important;
+}
+.panel:hover, .metric-card-v2:hover { transform: none !important; }
+/* Phones: the Today search pill must not force the header row wide */
+@media (max-width: 600px) {
+  #dashGlobalSearchInput { width: 150px !important; }
+}
+
+/* Notification modal header: keep title + Mark Read on one row without squeeze */
+#notificationModal .modal-card h3 { white-space: nowrap; }
+#notificationModal #markAllNotifsReadBtn { white-space: nowrap; flex-shrink: 0; }
+#notificationModal .modal-card { width: min(520px, 92vw) !important; }
+#notificationModal .modal-card h3 { white-space: normal; font-size: 1rem; }
