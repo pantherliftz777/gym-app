@@ -45,6 +45,11 @@ export default {
           req.method = reqMethod;
           req.url = url.pathname + url.search;
           req.headers = reqHeaders;
+          // Real client IP for server-side rate limiting (cf-connecting-ip is
+          // set by Cloudflare and cannot be spoofed by the client).
+          req.socket = {
+            remoteAddress: reqHeaders['cf-connecting-ip'] || (reqHeaders['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown'
+          };
 
           // Mock Node.js ServerResponse
           let statusCode = 200;
@@ -81,7 +86,7 @@ export default {
                 resHeaders['content-type'] = 'application/json; charset=utf-8';
               }
               resHeaders['access-control-allow-origin'] = '*';
-              resHeaders['access-control-allow-methods'] = 'GET, POST, PUT, DELETE, OPTIONS';
+              resHeaders['access-control-allow-methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
               resHeaders['access-control-allow-headers'] = 'Content-Type, Authorization';
 
               resolve(new Response(finalBody, {

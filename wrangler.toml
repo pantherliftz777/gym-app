@@ -9,6 +9,9 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 
 # Secrets must NEVER be committed here. Set them with:
-#   wrangler secret put TURSO_AUTH_TOKEN
-#   wrangler secret put TURSO_DATABASE_URL
-# (TURSO_DATABASE_URL may also be a plain [vars] entry — it is not a secret.)
+#   npx wrangler secret put TURSO_AUTH_TOKEN
+#   npx wrangler secret put ADMIN_SECRET
+#   npx wrangler secret put OPENROUTER_API_KEY
+# The database URL is not a secret and is set as a plain var below.
+[vars]
+TURSO_DATABASE_URL = "libsql://gym-app-pantherliftz777.aws-ap-south-1.turso.io"

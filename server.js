@@ -48,42 +48,88 @@ try {
 
 // Secrets come ONLY from env (.env locally, platform env vars in production).
 // Never hardcode tokens here — a committed Turso token must be rotated by the owner.
-const TURSO_URL = process.env.TURSO_DATABASE_URL || '';
-const TURSO_AUTH_TOKEN = process.env.TURSO_AUTH_TOKEN || '';
-if (!TURSO_URL) console.warn('[server] TURSO_DATABASE_URL is not set — database calls will fail until env is configured.');
-
-const client = createClient({
-  url: TURSO_URL,
-  ...(TURSO_AUTH_TOKEN ? { authToken: TURSO_AUTH_TOKEN } : {})
-});
+// The client is created LAZILY on first DB use (and rebuilt if env changes):
+// on Cloudflare Workers, env bindings are populated per-request AFTER this
+// module is imported, so capturing env at import time would freeze an
+// empty/invalid client.
+let _dbClient = null;
+let _dbClientEnvKey = null;
+function getDbClient() {
+  const url = process.env.TURSO_DATABASE_URL || '';
+  const token = process.env.TURSO_AUTH_TOKEN || '';
+  const key = url + '|' + token;
+  if (!_dbClient || _dbClientEnvKey !== key) {
+    if (!url) throw new Error('TURSO_DATABASE_URL is not configured (set it in .env locally or as a platform env var/secret).');
+    _dbClient = createClient({
+      url,
+      ...(token ? { authToken: token } : {})
+    });
+    _dbClientEnvKey = key;
+  }
+  return _dbClient;
+}
 
 const db = {
   async get(sql, args = []) {
-    const res = await client.execute({ sql, args });
+    const res = await getDbClient().execute({ sql, args });
     return res.rows[0] || null;
   },
   async all(sql, args = []) {
-    const res = await client.execute({ sql, args });
+    const res = await getDbClient().execute({ sql, args });
     return res.rows || [];
   },
   async run(sql, args = []) {
-    const res = await client.execute({ sql, args });
+    const res = await getDbClient().execute({ sql, args });
     return {
       lastInsertRowid: res.lastInsertRowid !== undefined ? Number(res.lastInsertRowid) : null,
       changes: res.rowsAffected
     };
   },
   async exec(sql) {
-    return await client.executeMultiple(sql);
+    return await getDbClient().executeMultiple(sql);
   },
   async batch(statements) {
-    return await client.batch(statements, 'write');
+    return await getDbClient().batch(statements, 'write');
   }
 };
 
 /* ---------- helpers ---------- */
 const hashPass = (pass, salt) =>
   crypto.scryptSync(pass, salt, 64).toString('hex');
+
+// Password hashing with a WebCrypto PBKDF2 fallback for runtimes without
+// scryptSync (e.g. some Workers builds). New fallback hashes are prefixed
+// 'pbkdf2$' so login can tell them apart from legacy scrypt hashes.
+async function hashPassForRegister(pass, salt) {
+  try {
+    return hashPass(pass, salt);
+  } catch (e) {
+    const enc = new TextEncoder();
+    const key = await globalThis.crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
+    const bits = await globalThis.crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: 100000, hash: 'SHA-256' }, key, 512);
+    return 'pbkdf2$' + Buffer.from(bits).toString('hex');
+  }
+}
+
+async function verifyPass(pass, salt, stored) {
+  if (!stored || !salt) return false;
+  try {
+    if (String(stored).startsWith('pbkdf2$')) {
+      const expected = Buffer.from(String(stored).slice(7), 'hex');
+      if (!expected.length) return false;
+      const enc = new TextEncoder();
+      const key = await globalThis.crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
+      const bits = await globalThis.crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: 100000, hash: 'SHA-256' }, key, expected.length * 8);
+      const attempt = Buffer.from(bits);
+      return attempt.length === expected.length && crypto.timingSafeEqual(attempt, expected);
+    }
+    const attempt = Buffer.from(hashPass(pass, salt), 'hex');
+    const expected = Buffer.from(String(stored), 'hex');
+    return attempt.length === expected.length && expected.length > 0 && crypto.timingSafeEqual(attempt, expected);
+  } catch (e) {
+    return false;
+  }
+}
 const todayStr = () => new Date().toISOString().slice(0, 10);
 const json = (res, code, obj) => {
   res.writeHead(code, {
@@ -896,9 +942,10 @@ const routes = {
     if (existing) return json(res, 409, { error: 'Email already registered — please login' });
     const salt = crypto.randomBytes(16).toString('hex');
     const isAdmin = 0; // Admin is granted via DB flag / ADMIN_SECRET claim, never by email.
+    const pwHash = await hashPassForRegister(password, salt);
     const info = await db.run(
       'INSERT INTO users(name,email,contact,pass_hash,salt,created_at,last_login,is_admin) VALUES(?,?,?,?,?,?,?,?)',
-      [String(name).trim(), em, String(contact || ''), hashPass(password, salt), salt, Date.now(), Date.now(), isAdmin]
+      [String(name).trim(), em, String(contact || ''), pwHash, salt, Date.now(), Date.now(), isAdmin]
     );
     const userId = info.lastInsertRowid;
     const token = crypto.randomBytes(24).toString('hex');
@@ -914,12 +961,7 @@ const routes = {
     const { email, password } = await readBody(req);
     const em = String(email || '').toLowerCase().trim();
     const u = await db.get('SELECT * FROM users WHERE email=?', [em]);
-    let passOk = false;
-    if (u && u.salt && u.pass_hash) {
-      const attempt = Buffer.from(hashPass(password || '', u.salt), 'hex');
-      const stored = Buffer.from(String(u.pass_hash), 'hex');
-      passOk = stored.length === attempt.length && stored.length > 0 && crypto.timingSafeEqual(stored, attempt);
-    }
+    const passOk = u ? await verifyPass(password || '', u.salt, u.pass_hash) : false;
     if (!u || !passOk) return json(res, 401, { error: 'Wrong email or password' });
     // Preserve the DB is_admin flag as-is (login must never demote/promote).
     const isAdmin = u.is_admin === 1 ? 1 : 0;
