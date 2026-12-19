@@ -131,12 +131,16 @@ async function verifyPass(pass, salt, stored) {
   }
 }
 const todayStr = () => new Date().toISOString().slice(0, 10);
-const json = (res, code, obj) => {
+const json = (res, code, obj, extraHeaders = {}) => {
   res.writeHead(code, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Access-Control-Allow-Origin': process.env.ALLOWED_ORIGIN || '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-demo-admin, x-admin-role, x-user-role, x-user-id',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    ...extraHeaders
   });
   res.end(JSON.stringify(obj));
 };
@@ -144,16 +148,19 @@ const json = (res, code, obj) => {
 /* ---------- rate limiter & ip helper ---------- */
 const rateLimits = new Map();
 const getClientIp = (req) => {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (forwarded) return forwarded.split(',')[0].trim();
+  if (req.headers['cf-connecting-ip']) return String(req.headers['cf-connecting-ip']).trim();
+  if (process.env.TRUST_PROXY === '1' && req.headers['x-forwarded-for']) {
+    return String(req.headers['x-forwarded-for']).split(',')[0].trim();
+  }
   return req.socket?.remoteAddress || '127.0.0.1';
 };
 
 // Demo/admin shortcuts (?demo=1, ?admin=1) are a LOCAL-DEV convenience only.
 // They are honoured exclusively for genuine loopback requests (localhost host
-// header AND a loopback socket). In production this returns false, so no
-// unauthenticated request can become admin via query params.
+// header AND a loopback socket) in non-production environments without proxy headers.
 function isLocalhostRequest(req) {
+  if (process.env.NODE_ENV === 'production') return false;
+  if (req.headers?.['x-forwarded-for'] || req.headers?.['cf-connecting-ip']) return false;
   const host = String(req.headers?.host || '').split(':')[0].toLowerCase();
   const remote = String(req.socket?.remoteAddress || '');
   const hostOk = host === 'localhost' || host === '127.0.0.1';
@@ -450,7 +457,7 @@ const routes = {
         return json(res, 400, { ok: false, error: 'featureId parameter is required' });
       }
 
-      const isAdmin = (user && (user.is_admin === 1 || user.email === 'admin@fitfuel.app')) || isDemoAdminRequest(req, urlObj);
+      const isAdmin = (user && (user.is_admin === 1 || user.role === 'admin')) || isDemoAdminRequest(req, urlObj);
 
       if (!userId) {
         return json(res, 200, {
@@ -495,6 +502,11 @@ const routes = {
 
   'POST /api/beta/apply': async (req, res) => {
     try {
+      const ip = getClientIp(req);
+      const limit = checkRateLimit(ip, 'beta_apply', 20, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        return json(res, 429, { ok: false, error: `Too many applications. Please try again in ${limit.retryAfter}s.` });
+      }
       await ensureBetaTable();
       return await betaRouter.handleBetaApply(req, res, { db, getUser, json, readBody });
     } catch (e) {
@@ -508,7 +520,7 @@ const routes = {
       const user = await getUser(req);
       const urlObj = new URL(req.url, 'http://localhost');
       const isDemo = isDemoAdminRequest(req, urlObj);
-      const isAdmin = (user && (user.is_admin === 1 || user.email === 'admin@fitfuel.app')) || isDemo;
+      const isAdmin = (user && (user.is_admin === 1 || user.role === 'admin')) || isDemo;
 
       if (!isAdmin) {
         return json(res, 403, { ok: false, error: 'Admin authentication required.' });
@@ -569,7 +581,7 @@ const routes = {
       const user = await getUser(req);
       const urlObj = new URL(req.url, 'http://localhost');
       const isDemo = isDemoAdminRequest(req, urlObj);
-      const isAdmin = (user && (user.is_admin === 1 || user.email === 'admin@fitfuel.app')) || isDemo;
+      const isAdmin = (user && (user.is_admin === 1 || user.role === 'admin')) || isDemo;
 
       if (!isAdmin) {
         return json(res, 403, { ok: false, error: 'Admin authentication required.' });
@@ -832,6 +844,11 @@ const routes = {
   },
   'POST /api/features/waitlist': async (req, res) => {
     try {
+      const ip = getClientIp(req);
+      const limit = checkRateLimit(ip, 'waitlist', 20, 15 * 60 * 1000);
+      if (!limit.allowed) {
+        return json(res, 429, { ok: false, error: `Too many waitlist requests. Please try again in ${limit.retryAfter}s.` });
+      }
       await ensureFeatureWaitlistTable();
 
       const body = await readBody(req);
@@ -979,9 +996,13 @@ const routes = {
   },
   'POST /api/auth/logout': async (req, res) => {
     const h = req.headers.authorization || '';
-    const token = h.startsWith('Bearer ') ? h.slice(7) : null;
+    let token = h.startsWith('Bearer ') ? h.slice(7) : null;
+    if (!token && req.headers.cookie) {
+      const m = /ff_token=([^;]+)/.exec(req.headers.cookie);
+      if (m) token = m[1];
+    }
     if (token) await db.run('DELETE FROM sessions WHERE token=?', [token]);
-    json(res, 200, { ok: true });
+    json(res, 200, { ok: true }, { 'Set-Cookie': 'ff_token=; Max-Age=0; HttpOnly; SameSite=Lax; Path=/' });
   },
   'GET /api/data': async (req, res) => {
     const u = await getUser(req);
@@ -1143,7 +1164,15 @@ const routes = {
     const goal = body.goal || 'lean_athletic';
     const preferences = body.preferences || {};
     const photos_meta = body.photos_meta || {};
-    const analysis = body.analysis || (body.analysis_json ? JSON.parse(body.analysis_json) : null);
+    let parsedAnalysis = body.analysis || null;
+    if (!parsedAnalysis && body.analysis_json) {
+      try {
+        parsedAnalysis = typeof body.analysis_json === 'string' ? JSON.parse(body.analysis_json) : body.analysis_json;
+      } catch (e) {
+        return json(res, 400, { error: 'Invalid analysis_json format' });
+      }
+    }
+    const analysis = parsedAnalysis;
     if (!analysis) return json(res, 400, { error: 'Missing analysis data' });
     const info = await db.run(
       'INSERT INTO body_assessments(user_id,goal,preferences,photos_meta,analysis_json,created) VALUES(?,?,?,?,?,?)',
@@ -1175,6 +1204,9 @@ const routes = {
     json(res, 200, { ok: true, success: true });
   },
   'POST /api/body-scan/analyze': async (req, res) => {
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(ip, 'body_scan', 15, 10 * 60 * 1000);
+    if (!limit.allowed) return json(res, 429, { error: `Rate limit reached. Try again in ${limit.retryAfter}s.` });
     const u = await getUser(req);
     if (!betaFeatures.isFeatureAccessible('body-analysis', u)) {
       return json(res, 403, { error: 'Access Denied: Body Analysis & Scan is a restricted beta feature.', feature: 'body-analysis' });
@@ -1190,6 +1222,9 @@ const routes = {
     }
   },
   'POST /api/analyze-body': async (req, res) => {
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(ip, 'body_scan', 15, 10 * 60 * 1000);
+    if (!limit.allowed) return json(res, 429, { error: `Rate limit reached. Try again in ${limit.retryAfter}s.` });
     const u = await getUser(req);
     if (!betaFeatures.isFeatureAccessible('body-analysis', u)) {
       return json(res, 403, { error: 'Access Denied: Body Analysis & Scan is a restricted beta feature.', feature: 'body-analysis' });
@@ -1226,6 +1261,9 @@ const routes = {
 
   /* ---------- complaints / suggestions ---------- */
   'POST /api/complaint': async (req, res) => {
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(ip, 'complaint', 10, 15 * 60 * 1000);
+    if (!limit.allowed) return json(res, 429, { error: `Too many submissions. Please try again in ${limit.retryAfter}s.` });
     const u = await getUser(req);
     const body = await readBody(req);
     const { email, files } = body || {};
@@ -1319,7 +1357,12 @@ const routes = {
     const { secret } = await readBody(req);
     const adminSecret = process.env.ADMIN_SECRET || '';
     if (!adminSecret) return json(res, 503, { error: 'Admin claim is not configured on this server (set ADMIN_SECRET).' });
-    const isAuthorized = secret && secret === adminSecret;
+    let isAuthorized = false;
+    if (typeof secret === 'string' && secret.length > 0) {
+      const a = Buffer.from(secret, 'utf8');
+      const b = Buffer.from(adminSecret, 'utf8');
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) isAuthorized = true;
+    }
     if (isAuthorized) {
       await db.run('UPDATE users SET is_admin=1 WHERE id=?', [u.id]);
       return json(res, 200, { ok: true });
@@ -1360,6 +1403,9 @@ const routes = {
   },
   'POST /api/beta/feedback': async (req, res) => {
     try {
+      const ip = getClientIp(req);
+      const limit = checkRateLimit(ip, 'beta_feedback', 20, 15 * 60 * 1000);
+      if (!limit.allowed) return json(res, 429, { ok: false, error: `Too many feedback submissions. Try again in ${limit.retryAfter}s.` });
       await ensureBetaInit();
       return await betaRouter.handleBetaFeedback(req, res, { db, getUser, json, readBody });
     } catch (e) {
@@ -1375,7 +1421,9 @@ const routes = {
     }
     const u = await getUser(req);
     const body = await readBody(req);
-    const effectiveSystemPrompt = (body && body.systemPrompt) || 'You are FitFuel AI Coach — an elite sports nutritionist and strength coach. Never use emojis anywhere in your output. Use clean markdown formatting.';
+    const coreSys = 'You are FitFuel AI Coach — an elite sports nutritionist and strength coach. Never use emojis anywhere in your output. Use clean markdown formatting.';
+    const extraSys = (body && typeof body.systemPrompt === 'string') ? body.systemPrompt.slice(0, 1000) : '';
+    const effectiveSystemPrompt = extraSys ? `${coreSys}\nAdditional formatting context: ${extraSys}` : coreSys;
     const { prompt, systemPrompt, messages, selectedModel, model, image, images, is_voice_session, is_photo_scan } = body || {};
     
     if (is_voice_session && !betaFeatures.isFeatureAccessible('voice-coach', u)) {
@@ -1690,7 +1738,9 @@ Never use emojis. Return ONLY valid JSON with this exact structure:
 
     const isJson = (systemPrompt && systemPrompt.toLowerCase().includes('json')) || (prompt && prompt.toLowerCase().includes('json'));
 
-    const baseSystemPrompt = systemPrompt || 'You are FitFuel AI Coach — an elite sports nutritionist and strength coach. Provide direct, dynamic, customized advice tailored specifically to the user. Never use emojis anywhere in your output. Use clean markdown formatting.';
+    const coreChatSys = 'You are FitFuel AI Coach — an elite sports nutritionist and strength coach. Provide direct, dynamic, customized advice tailored specifically to the user. Never use emojis anywhere in your output. Use clean markdown formatting.';
+    const extraChatSys = (typeof systemPrompt === 'string') ? systemPrompt.slice(0, 1000) : '';
+    const baseSystemPrompt = extraChatSys ? `${coreChatSys}\nAdditional formatting context: ${extraChatSys}` : coreChatSys;
 
     const incomingImages = Array.isArray(body.images)
       ? body.images
@@ -2971,7 +3021,13 @@ What specific fitness goal or question would you like to tackle today?`;
 /* ---------- static files ---------- */
 const MIME = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.gif': 'image/gif', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.pdf': 'application/pdf' };
 function serveStatic(req, res) {
-  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let p;
+  try {
+    p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  } catch (e) {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    return res.end('Bad Request');
+  }
   if (p === '/') p = '/index.html';
   if (p === '/dashboard' || p === '/dashboard/') p = '/dashboard.html';
   if (p === '/features' || p === '/features/') p = '/features.html';
@@ -2990,6 +3046,9 @@ function serveStatic(req, res) {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
     res.writeHead(200, { 
       'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
       'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0',
       'Pragma': 'no-cache',
       'Expires': '0'
@@ -3004,9 +3063,9 @@ async function requestHandler(req, res) {
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
-        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Origin': process.env.ALLOWED_ORIGIN || '*',
         'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-demo-admin, x-admin-role, x-user-role, x-user-id'
       });
       return res.end();
     }

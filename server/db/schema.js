@@ -92,25 +92,32 @@ async function initDatabaseSchema(db) {
         // skip demo seeds in production
       } else {
       const existingUser = await db.get("SELECT id FROM users WHERE email = ?", ["admin@fitfuel.app"]);
+      const seedUserRow = async (textId, name, email, role, isAdmin, isBetaTester) => {
+        const cols = await db.all("PRAGMA table_info(users)").catch(() => []);
+        const idCol = cols.find((c) => c.name === "id");
+        const isIntPk = idCol && String(idCol.type || "").toUpperCase().includes("INT");
+        if (isIntPk) {
+          await db.run(
+            "INSERT OR IGNORE INTO users (name, email, pass_hash, salt, created_at, role, is_admin, is_beta_tester) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [name, email, "demo_disabled_hash", "demo_salt", Date.now(), role, isAdmin, isBetaTester]
+          );
+        } else {
+          await db.run(
+            "INSERT OR IGNORE INTO users (id, name, email, role, is_admin, is_beta_tester) VALUES (?, ?, ?, ?, ?, ?)",
+            [textId, name, email, role, isAdmin, isBetaTester]
+          );
+        }
+      };
       if (!existingUser) {
-        await db.run(
-          "INSERT OR IGNORE INTO users (id, name, email, role, is_admin, is_beta_tester) VALUES (?, ?, ?, ?, ?, ?)",
-          ["usr_admin_master", "FitFuel Admin", "admin@fitfuel.app", "admin", 1, 1]
-        );
+        await seedUserRow("usr_admin_master", "FitFuel Admin", "admin@fitfuel.app", "admin", 1, 1);
       }
       const existingAthlete = await db.get("SELECT id FROM users WHERE email = ?", ["sarah.m@fitfuel.test"]);
       if (!existingAthlete) {
-        await db.run(
-          "INSERT OR IGNORE INTO users (id, name, email, role, is_admin, is_beta_tester) VALUES (?, ?, ?, ?, ?, ?)",
-          ["usr_sarah_m", "Sarah Miller", "sarah.m@fitfuel.test", "user", 0, 0]
-        );
+        await seedUserRow("usr_sarah_m", "Sarah Miller", "sarah.m@fitfuel.test", "user", 0, 0);
       }
       const existingTester = await db.get("SELECT id FROM users WHERE email = ?", ["marcus.chen@fitfuel.test"]);
       if (!existingTester) {
-        await db.run(
-          "INSERT OR IGNORE INTO users (id, name, email, role, is_admin, is_beta_tester) VALUES (?, ?, ?, ?, ?, ?)",
-          ["usr_marcus_c", "Marcus Chen", "marcus.chen@fitfuel.test", "user", 0, 1]
-        );
+        await seedUserRow("usr_marcus_c", "Marcus Chen", "marcus.chen@fitfuel.test", "user", 0, 1);
       }
 
       const countRes = await db.get("SELECT COUNT(*) as count FROM beta_entitlements");

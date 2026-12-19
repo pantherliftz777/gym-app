@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
+  <base href="/">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8fafc">
@@ -207,7 +208,7 @@
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="topbar-search-icon">
             <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input type="text" id="topbarSearchInput" class="topbar-search-input" placeholder="Search exercises, foods, or ask AI..." autocomplete="off">
+          <input type="text" id="topbarSearchInput" class="topbar-search-input" placeholder="Search exercises, foods..." autocomplete="off">
         </div>
 
         <!-- 1. Date, Time & Temperature -->
@@ -222,6 +223,12 @@
         </div>
 
         <div class="topbar-right-actions">
+          <!-- Quick Theme Toggle -->
+          <button type="button" class="icon-button" id="topbarQuickThemeBtn" title="Toggle Light / Dark Theme" aria-label="Toggle Light / Dark Theme" onclick="const isDark=document.documentElement.classList.contains('dark')||document.body.classList.contains('dark');const nxt=isDark?'light':'dark';const btn=document.querySelector('.theme-choice-btn[data-theme-val=&quot;'+nxt+'&quot;]');if(btn){btn.click();}else{document.documentElement.classList.toggle('dark',nxt==='dark');document.body.classList.toggle('dark',nxt==='dark');document.documentElement.setAttribute('data-theme',nxt);localStorage.setItem('fitfuel_theme',nxt);}">
+            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+            </svg>
+          </button>
           <!-- Notification Bell -->
           <button class="icon-button" id="topNotificationBtn" title="Notifications &amp; Reminders" aria-label="Notifications" style="position:relative;">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -4450,7 +4457,7 @@
     </div>
 
     <div class="app-footnote">
-      FORMWISE <span>&bull;</span> A LITTLE BETTER, EVERY DAY
+      FITFUEL <span>&bull;</span> A LITTLE BETTER, EVERY DAY
       <span class="footnote-right" id="footnoteSyncStatus">Cloud Database Connected &bull; Turso</span>
     </div>
   </main>
@@ -4872,7 +4879,7 @@
             </p>
           </div>
         </div>
-        <button type="button" class="solid-button small" id="settingsGoToCustomizationBtn" style="white-space:nowrap;padding:7px 14px;font-size:0.82rem;">
+        <button type="button" class="solid-button small" id="settingsGoToCustomizationBtn" style="white-space:nowrap;padding:8px 16px;font-size:0.82rem;flex-shrink:0;min-width:max-content;">
           Open Studio
         </button>
       </div>
@@ -4943,7 +4950,7 @@
           <b style="color:#2563eb;font-size:.92rem;display:block;">Feedback &amp; Complaints</b>
           <p style="color:var(--glass-text-secondary);font-size:.82rem;margin:2px 0 0;">Report bugs, suggest features, or ask for new exercises and foods.</p>
         </div>
-        <button type="button" class="solid-button small" id="openComplaintModalBtn" style="white-space:nowrap;">
+        <button type="button" class="solid-button small" id="openComplaintModalBtn" style="white-space:nowrap;padding:8px 16px;font-size:0.82rem;flex-shrink:0;min-width:max-content;">
           Send Feedback
         </button>
       </div>
@@ -6124,7 +6131,7 @@
     <div style="border:1px solid #bfdbfe;background:linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);border-radius:12px;padding:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <div>
-          <b style="color:#2563eb;font-size:.95rem;display:block;">Formwise AI Coach</b>
+          <b style="color:#2563eb;font-size:.95rem;display:block;">FitFuel AI Coach</b>
           <span style="font-size:.8rem;color:var(--glass-text-secondary);">Get customized form cues, modifications &amp; biomechanics</span>
         </div>
         <button type="button" class="solid-button small" id="exModalAiCoachBtn" style="font-size:.8rem;padding:6px 14px;background:#2563eb;white-space:nowrap;">
@@ -6915,7 +6922,26 @@
 <script src="modules/landing-controller.js?v=8.2.0"></script>
 
 <!-- Localhost Persona Switcher Toolbar -->
-<aside id="localhostPersonaToolbar" class="persona-toolbar" aria-label="Localhost Persona Switcher Toolbar" style="position:fixed;bottom:1.25rem;right:1.25rem;z-index:9999;background:rgba(9,9,11,0.95);backdrop-filter:blur(12px);border:1px solid rgba(63,63,70,0.8);border-radius:16px;padding:6px 10px;display:flex;align-items:center;gap:6px;box-shadow:0 20px 40px rgba(0,0,0,0.6);font-family:inherit;font-size:12px;color:#fff;">
+<style>
+  @media (max-width: 768px) {
+    #localhostPersonaToolbar {
+      left: 8px !important;
+      right: 8px !important;
+      bottom: 72px !important;
+      max-width: calc(100vw - 16px) !important;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .header-weather-badge {
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.72rem;
+    }
+  }
+</style>
+<aside id="localhostPersonaToolbar" class="persona-toolbar" aria-label="Localhost Persona Switcher Toolbar" style="position:fixed;bottom:1.25rem;left:1.25rem;max-width:calc(100vw - 24px);flex-wrap:wrap;box-sizing:border-box;z-index:9999;background:rgba(9,9,11,0.95);backdrop-filter:blur(12px);border:1px solid rgba(63,63,70,0.8);border-radius:16px;padding:6px 10px;display:flex;align-items:center;gap:6px;box-shadow:0 20px 40px rgba(0,0,0,0.6);font-family:inherit;font-size:12px;color:#fff;">
   <div style="display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(39,39,42,0.8);border-radius:10px;font-weight:700;color:#a1a1aa;">
     <span style="width:8px;height:8px;border-radius:50%;background:#22d3ee;display:inline-block;"></span>
     <span>Test As:</span>

@@ -81,7 +81,8 @@
     .dash-header-actions {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.65rem;
+      flex-wrap: wrap;
     }
 
     .btn-dash {
@@ -249,31 +250,120 @@
       border-radius: 14px;
       overflow-x: auto;
       box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      width: 100%;
     }
 
     table.approvals-table {
       width: 100%;
       border-collapse: collapse;
       text-align: left;
-      font-size: 0.85rem;
+      font-size: 0.83rem;
+      table-layout: auto;
     }
 
     table.approvals-table th {
       background: rgba(24, 24, 27, 0.95);
       color: var(--text-muted);
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      padding: 0.9rem 1rem;
+      padding: 0.75rem 0.75rem;
       border-bottom: 1px solid var(--card-border);
       white-space: nowrap;
     }
 
     table.approvals-table td {
-      padding: 1rem;
+      padding: 0.8rem 0.75rem;
       border-bottom: 1px solid rgba(63, 63, 70, 0.2);
       vertical-align: middle;
+      word-break: break-word;
+    }
+
+    table.approvals-table td.col-email {
+      max-width: 185px;
+      overflow-wrap: anywhere;
+    }
+
+    table.approvals-table td.col-device {
+      max-width: 240px;
+    }
+
+    @media (max-width: 900px) {
+      .dashboard-container {
+        padding: 1rem;
+      }
+      table.approvals-table thead {
+        display: none;
+      }
+      table.approvals-table,
+      table.approvals-table tbody,
+      table.approvals-table tr,
+      table.approvals-table td {
+        display: block;
+        width: 100%;
+        max-width: 100% !important;
+      }
+      table.approvals-table tr {
+        border-bottom: 1px solid var(--card-border);
+        padding: 0.75rem;
+      }
+      table.approvals-table td {
+        border-bottom: none;
+        padding: 0.35rem 0;
+        text-align: left !important;
+      }
+      .action-group {
+        justify-content: flex-start !important;
+        margin-top: 0.4rem;
+      }
+    }
+
+    html.light-theme,
+    body.light-theme {
+      --bg-dark: #f8fafc;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      background: #f8fafc !important;
+      color: #0f172a !important;
+    }
+    body.light-theme .metric-card .value,
+    body.light-theme h1.dash-title,
+    body.light-theme .applicant-name-cell {
+      color: #0f172a !important;
+    }
+    body.light-theme .metric-card.pending .value { color: #d97706 !important; }
+    body.light-theme .metric-card.approved .value { color: #059669 !important; }
+    body.light-theme .metric-card.features .value { color: #7c3aed !important; }
+    body.light-theme .table-controls,
+    body.light-theme table.approvals-table th,
+    body.light-theme .btn-dash.secondary {
+      background: #f1f5f9 !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    body.light-theme .search-input {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+    body.light-theme table.approvals-table td {
+      color: #1e293b !important;
+    }
+    .persona-toolbar {
+      max-width: calc(100vw - 16px);
+      flex-wrap: wrap;
+      box-sizing: border-box;
+    }
+    @media (max-width: 640px) {
+      #localhostPersonaToolbar {
+        right: 8px !important;
+        left: 8px !important;
+        bottom: 8px !important;
+        justify-content: center;
+      }
     }
 
     table.approvals-table tr:hover td {
@@ -391,14 +481,32 @@
       </div>
 
       <div class="dash-header-actions">
+        <button type="button" id="adminThemeToggleBtn" class="btn-dash secondary" title="Toggle Light/Dark theme">
+          <span>🌓</span> Theme
+        </button>
         <button type="button" id="refreshBtn" class="btn-dash secondary" title="Reload queue data">
           <span>🔄</span> Refresh Queue
         </button>
+        <a href="/dashboard.html" class="btn-dash secondary">
+          <span>📊</span> Dashboard
+        </a>
         <a href="/" class="btn-dash primary">
-          <span>←</span> Back to Gym App
+          <span>←</span> Back to Home
         </a>
       </div>
     </header>
+
+    <!-- Admin Auth Gate (shown in production when not logged in as admin) -->
+    <section id="adminAuthGate" style="display:none;max-width:440px;margin:2rem auto;background:var(--card-bg);border:1px solid var(--card-border);border-radius:16px;padding:1.5rem;box-shadow:0 12px 32px rgba(0,0,0,0.35);">
+      <h2 style="margin:0 0 0.5rem;font-size:1.15rem;">🔒 Admin Authentication Required</h2>
+      <p style="margin:0 0 1rem;font-size:0.84rem;color:var(--text-muted);">Sign in with an authorized administrator account to manage beta entitlements and reviews.</p>
+      <form id="adminLoginForm" style="display:flex;flex-direction:column;gap:0.75rem;">
+        <input type="email" id="adminLoginEmail" class="search-input" style="padding-left:0.85rem;" placeholder="Admin email" required />
+        <input type="password" id="adminLoginPass" class="search-input" style="padding-left:0.85rem;" placeholder="Password" required />
+        <div id="adminLoginErr" style="display:none;color:#f87171;font-size:0.8rem;"></div>
+        <button type="submit" class="btn-dash primary" style="justify-content:center;">Sign In as Admin</button>
+      </form>
+    </section>
 
     <!-- Metrics Bar (Mandated in Section 5) -->
     <section class="metrics-bar" aria-label="Beta Entitlements Overview">
@@ -513,6 +621,27 @@
     (function() {
       let currentFilter = 'all';
       let applicationsList = [];
+      const isLocalHost = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function buildAdminHeaders(extra = {}) {
+        const headers = { ...extra };
+        const token = localStorage.getItem('ff_token');
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (isLocalHost) {
+          headers['x-demo-admin'] = '1';
+          headers['x-admin-role'] = 'admin';
+        }
+        return headers;
+      }
 
       function showToast(msg) {
         const t = document.getElementById('dashToast');
@@ -524,16 +653,21 @@
 
       async function loadDashboard() {
         const tbody = document.getElementById('approvalsTableBody');
+        const authGate = document.getElementById('adminAuthGate');
         try {
-          const token = localStorage.getItem('ff_token');
-          const headers = { 'x-demo-admin': '1', 'x-admin-role': 'admin' };
-          if (token) headers['Authorization'] = `Bearer ${token}`;
-
-          const res = await fetch('/api/admin/beta/list?demo=1', { headers });
-          if (!res.ok) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#f87171;padding:2rem;">Failed to fetch applicant data. Admin authentication required.</td></tr>';
+          const headers = buildAdminHeaders();
+          const url = isLocalHost ? '/api/admin/beta/list?demo=1' : '/api/admin/beta/list';
+          const res = await fetch(url, { headers });
+          if (res.status === 401 || res.status === 403) {
+            if (authGate) authGate.style.display = 'block';
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#f87171;padding:2rem;">Admin authentication required. Please sign in above.</td></tr>';
             return;
           }
+          if (!res.ok) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#f87171;padding:2rem;">Failed to fetch applicant data.</td></tr>';
+            return;
+          }
+          if (authGate) authGate.style.display = 'none';
 
           const data = await res.json();
           const stats = data.stats || {};
@@ -547,7 +681,7 @@
           applicationsList = data.applications || data.entitlements || [];
           renderTable();
         } catch (err) {
-          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#f87171;padding:2rem;">Network error: ${err.message}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#f87171;padding:2rem;">Network error: ${escapeHtml(err.message)}</td></tr>`;
         }
       }
 
@@ -562,12 +696,13 @@
         feedbackGrid.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">Loading tester reviews...</div>';
 
         try {
-          const token = localStorage.getItem('ff_token');
-          const headers = { 'x-demo-admin': '1', 'x-admin-role': 'admin' };
-          if (token) headers['Authorization'] = `Bearer ${token}`;
-
+          const headers = buildAdminHeaders();
           let res = await fetch('/api/admin/beta/feedback', { headers });
-          if (!res.ok) res = await fetch('/api/beta/feedback', { headers });
+          if (!res.ok && isLocalHost) res = await fetch('/api/beta/feedback', { headers });
+          if (!res.ok) {
+            feedbackGrid.innerHTML = '<div style="padding:2rem;text-align:center;color:#f87171;">Admin authentication required to view reviews.</div>';
+            return;
+          }
           const data = await res.json();
           const items = data.feedback || data.items || [];
 
@@ -577,7 +712,8 @@
           }
 
           feedbackGrid.innerHTML = items.map(item => {
-            const stars = '★'.repeat(Number(item.rating) || 5) + '☆'.repeat(Math.max(0, 5 - (Number(item.rating) || 5)));
+            const ratingNum = Math.max(1, Math.min(5, Number(item.rating) || 5));
+            const stars = '★'.repeat(ratingNum) + '☆'.repeat(5 - ratingNum);
             const dateStr = item.created_at ? new Date(item.created_at).toLocaleDateString('en-US', {
               month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit'
             }) : 'Recently';
@@ -586,33 +722,33 @@
               <div style="background:var(--card-bg);border:1px solid var(--card-border);border-radius:14px;padding:1.25rem;display:flex;flex-direction:column;gap:0.75rem;">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                   <div>
-                    <span style="font-weight:800;color:#c084fc;font-size:1rem;">⚡ ${item.feature_key || 'Beta Feature'}</span>
-                    <span style="color:var(--text-muted);font-size:0.8rem;margin-left:8px;">by ${item.user_id || 'anonymous'} &bull; ${dateStr}</span>
+                    <span style="font-weight:800;color:#c084fc;font-size:1rem;">⚡ ${escapeHtml(item.feature_key || 'Beta Feature')}</span>
+                    <span style="color:var(--text-muted);font-size:0.8rem;margin-left:8px;">by ${escapeHtml(item.user_id || 'anonymous')} &bull; ${escapeHtml(dateStr)}</span>
                   </div>
-                  <div style="color:#f59e0b;font-size:1.15rem;font-weight:800;">${stars} (${item.rating || 5}/5)</div>
+                  <div style="color:#f59e0b;font-size:1.15rem;font-weight:800;">${stars} (${ratingNum}/5)</div>
                 </div>
                 ${item.pros ? `
-                  <div style="background:rgba(16,185,129,0.1);border-left:4px solid #10b981;padding:8px 12px;border-radius:8px;font-size:0.88rem;color:#e4e4e7;">
+                  <div style="background:rgba(16,185,129,0.1);border-left:4px solid #10b981;padding:8px 12px;border-radius:8px;font-size:0.88rem;">
                     <strong style="color:#34d399;display:block;margin-bottom:2px;font-size:0.75rem;text-transform:uppercase;">Pros / What Worked:</strong>
-                    ${item.pros}
+                    ${escapeHtml(item.pros)}
                   </div>
                 ` : ''}
                 ${item.cons ? `
-                  <div style="background:rgba(245,158,11,0.1);border-left:4px solid #f59e0b;padding:8px 12px;border-radius:8px;font-size:0.88rem;color:#e4e4e7;">
+                  <div style="background:rgba(245,158,11,0.1);border-left:4px solid #f59e0b;padding:8px 12px;border-radius:8px;font-size:0.88rem;">
                     <strong style="color:#fbbf24;display:block;margin-bottom:2px;font-size:0.75rem;text-transform:uppercase;">Cons / Improvements:</strong>
-                    ${item.cons}
+                    ${escapeHtml(item.cons)}
                   </div>
                 ` : ''}
                 ${item.comment && !item.pros && !item.cons ? `
-                  <div style="background:rgba(255,255,255,0.05);padding:8px 12px;border-radius:8px;font-size:0.88rem;color:#d4d4d8;">
-                    ${item.comment}
+                  <div style="background:rgba(255,255,255,0.05);padding:8px 12px;border-radius:8px;font-size:0.88rem;">
+                    ${escapeHtml(item.comment)}
                   </div>
                 ` : ''}
               </div>
             `;
           }).join('');
         } catch (err) {
-          feedbackGrid.innerHTML = `<div style="padding:2rem;text-align:center;color:#f87171;">Failed to load reviews: ${err.message}</div>`;
+          feedbackGrid.innerHTML = `<div style="padding:2rem;text-align:center;color:#f87171;">Failed to load reviews: ${escapeHtml(err.message)}</div>`;
         }
       }
 
@@ -665,30 +801,39 @@
             month: 'short', day: 'numeric', year: 'numeric'
           }) : 'Recently';
 
+          const safeId = escapeHtml(app.id);
+          const displayName = escapeHtml(app.applicantName || app.userId || 'Applicant');
+          const initials = escapeHtml((app.applicantName || app.userId || 'A').slice(0, 2).toUpperCase());
+          const safeEmail = escapeHtml(app.email || app.userId);
+          const safeFeature = escapeHtml(app.featureName || app.featureId);
+          const safeDevice = escapeHtml(app.deviceInfo || 'Standard Mobile');
+          const safeReason = escapeHtml(app.reason || '');
+          const safeStatus = escapeHtml(app.status || 'pending');
+
           return `
-            <tr data-id="${app.id}">
-              <td style="font-weight:700;color:#fff;">
+            <tr data-id="${safeId}">
+              <td class="applicant-name-cell" style="font-weight:700;color:#fff;">
                 <div style="display:flex;align-items:center;gap:8px;">
-                  <span style="display:inline-block;width:28px;height:28px;border-radius:50%;background:#27272a;text-align:center;line-height:28px;font-size:11px;font-weight:800;color:#c084fc;">
-                    ${(app.applicantName || app.userId || 'A').slice(0, 2).toUpperCase()}
+                  <span style="display:inline-block;flex-shrink:0;width:28px;height:28px;border-radius:50%;background:#27272a;text-align:center;line-height:28px;font-size:11px;font-weight:800;color:#c084fc;">
+                    ${initials}
                   </span>
-                  <span>${app.applicantName || app.userId}</span>
+                  <span>${displayName}</span>
                 </div>
               </td>
-              <td style="font-family:monospace;font-size:0.8rem;color:#d4d4d8;">
-                ${app.email || app.userId}
+              <td class="col-email" style="font-family:monospace;font-size:0.78rem;color:#d4d4d8;">
+                ${safeEmail}
               </td>
               <td>
-                <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;background:#18181b;border:1px solid #27272a;font-size:0.78rem;font-weight:600;">
-                  ⚡ ${app.featureName || app.featureId}
+                <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:6px;background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.3);font-size:0.76rem;font-weight:600;">
+                  ⚡ ${safeFeature}
                 </span>
               </td>
-              <td style="color:#d4d4d8;font-size:0.8rem;">
-                <div>📱 ${app.deviceInfo || 'Standard Mobile'}</div>
-                ${app.reason ? `<div style="font-size:0.74rem;color:#71717a;font-style:italic;margin-top:2px;">"${app.reason}"</div>` : ''}
+              <td class="col-device" style="color:#d4d4d8;font-size:0.78rem;">
+                <div>📱 ${safeDevice}</div>
+                ${safeReason ? `<div style="font-size:0.72rem;color:#71717a;font-style:italic;margin-top:2px;">"${safeReason}"</div>` : ''}
               </td>
-              <td style="color:#a1a1aa;font-size:0.8rem;white-space:nowrap;">
-                ${dateStr}
+              <td style="color:#a1a1aa;font-size:0.78rem;white-space:nowrap;">
+                ${escapeHtml(dateStr)}
               </td>
               <td>
                 ${statusBadge}
@@ -696,11 +841,11 @@
               <td style="text-align:right;">
                 <div class="action-group">
                   ${app.status !== 'approved' ? `
-                    <button type="button" class="btn-approve" onclick="approveEntitlement('${app.id}', '${app.applicantName || app.userId}')">
+                    <button type="button" class="btn-approve" data-action="approve" data-id="${safeId}" data-name="${displayName}">
                       ✓ Approve
                     </button>
                   ` : ''}
-                  <button type="button" class="btn-reject" onclick="rejectEntitlement('${app.id}', '${app.status}', '${app.applicantName || app.userId}')">
+                  <button type="button" class="btn-reject" data-action="reject" data-id="${safeId}" data-status="${safeStatus}" data-name="${displayName}">
                     ✕ ${app.status === 'approved' ? 'Revoke' : 'Reject'}
                   </button>
                 </div>
@@ -710,11 +855,20 @@
         }).join('');
       }
 
+      document.getElementById('approvalsTableBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const { action, id, status, name } = btn.dataset;
+        if (action === 'approve') window.approveEntitlement(id, name);
+        else if (action === 'reject') window.rejectEntitlement(id, status, name);
+      });
+
       window.approveEntitlement = async function(id, name) {
         try {
-          const res = await fetch('/api/admin/beta/approve?demo=1', {
+          const url = isLocalHost ? '/api/admin/beta/approve?demo=1' : '/api/admin/beta/approve';
+          const res = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-demo-admin': '1', 'x-admin-role': 'admin' },
+            headers: buildAdminHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ id })
           });
           const data = await res.json();
@@ -732,9 +886,10 @@
       window.rejectEntitlement = async function(id, currentStatus, name) {
         const nextStatus = currentStatus === 'approved' ? 'revoked' : 'rejected';
         try {
-          const res = await fetch('/api/admin/beta/reject?demo=1', {
+          const url = isLocalHost ? '/api/admin/beta/reject?demo=1' : '/api/admin/beta/reject';
+          const res = await fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-demo-admin': '1', 'x-admin-role': 'admin' },
+            headers: buildAdminHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ id, status: nextStatus })
           });
           const data = await res.json();
@@ -748,6 +903,44 @@
           showToast('Network error: ' + e.message);
         }
       };
+
+      // Admin login form handler
+      const adminLoginForm = document.getElementById('adminLoginForm');
+      if (adminLoginForm) {
+        adminLoginForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const errEl = document.getElementById('adminLoginErr');
+          const email = document.getElementById('adminLoginEmail').value.trim();
+          const password = document.getElementById('adminLoginPass').value;
+          try {
+            const res = await fetch('/api/auth/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, password })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.token) {
+              if (errEl) { errEl.textContent = data.error || 'Login failed'; errEl.style.display = 'block'; }
+              return;
+            }
+            localStorage.setItem('ff_token', data.token);
+            if (errEl) errEl.style.display = 'none';
+            await loadDashboard();
+          } catch (err) {
+            if (errEl) { errEl.textContent = err.message; errEl.style.display = 'block'; }
+          }
+        });
+      }
+
+      // Theme toggle
+      const themeBtn = document.getElementById('adminThemeToggleBtn');
+      if (localStorage.getItem('ff_admin_theme') === 'light') document.body.classList.add('light-theme');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', () => {
+          document.body.classList.toggle('light-theme');
+          localStorage.setItem('ff_admin_theme', document.body.classList.contains('light-theme') ? 'light' : 'dark');
+        });
+      }
 
       // Filter tabs click
       document.querySelectorAll('.filter-btn').forEach(btn => {

@@ -6,8 +6,8 @@ let spawnedProcess = null;
 
 function isServerListening(port = 3000) {
   return new Promise((resolve) => {
-    const req = http.get(`http://127.0.0.1:${port}/api/health`, (res) => {
-      resolve(res.statusCode >= 200 && res.statusCode < 400);
+    const req = http.get(`http://127.0.0.1:${port}/api/features`, (res) => {
+      resolve(res.statusCode === 200);
     });
     req.on('error', () => resolve(false));
     req.setTimeout(1000, () => {

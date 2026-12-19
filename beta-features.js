@@ -225,7 +225,7 @@ class BetaFeatureManager {
     const level = feat.access_level;
     if (level === 'disabled') return false;
 
-    const isAdmin = Boolean(user && (user.is_admin === 1 || user.email === 'admin@fitfuel.app'));
+    const isAdmin = Boolean(user && (user.is_admin === 1 || user.role === 'admin'));
     if (isAdmin) return true;
 
     if (level === 'admin_only') return false;
@@ -242,7 +242,7 @@ class BetaFeatureManager {
    * Builds the feature visibility map for a specific user (or guest).
    */
   getUserFeatures(user = null) {
-    const isAdmin = Boolean(user && (user.is_admin === 1 || user.email === 'admin@fitfuel.app'));
+    const isAdmin = Boolean(user && (user.is_admin === 1 || user.role === 'admin'));
     const isTester = Boolean(user && (user.is_beta_tester === 1 || isAdmin));
 
     let userRole = 'guest';

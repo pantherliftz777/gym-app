@@ -28,7 +28,14 @@ export default {
 
           let bodyBuffer = null;
           if (reqMethod !== 'GET' && reqMethod !== 'HEAD') {
+            const cl = Number(reqHeaders['content-length'] || 0);
+            if (cl > 16e6) {
+              return resolve(new Response(JSON.stringify({ error: 'Payload too large' }), { status: 413, headers: { 'content-type': 'application/json' } }));
+            }
             const ab = await request.arrayBuffer();
+            if (ab.byteLength > 16e6) {
+              return resolve(new Response(JSON.stringify({ error: 'Payload too large' }), { status: 413, headers: { 'content-type': 'application/json' } }));
+            }
             bodyBuffer = Buffer.from(ab);
           }
 
@@ -48,7 +55,7 @@ export default {
           // Real client IP for server-side rate limiting (cf-connecting-ip is
           // set by Cloudflare and cannot be spoofed by the client).
           req.socket = {
-            remoteAddress: reqHeaders['cf-connecting-ip'] || (reqHeaders['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown'
+            remoteAddress: reqHeaders['cf-connecting-ip'] || 'unknown'
           };
 
           // Mock Node.js ServerResponse
@@ -85,9 +92,12 @@ export default {
               if (!resHeaders['content-type']) {
                 resHeaders['content-type'] = 'application/json; charset=utf-8';
               }
-              resHeaders['access-control-allow-origin'] = '*';
+              resHeaders['x-content-type-options'] = 'nosniff';
+              resHeaders['x-frame-options'] = 'SAMEORIGIN';
+              resHeaders['referrer-policy'] = 'strict-origin-when-cross-origin';
+              resHeaders['access-control-allow-origin'] = process.env.ALLOWED_ORIGIN || '*';
               resHeaders['access-control-allow-methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-              resHeaders['access-control-allow-headers'] = 'Content-Type, Authorization';
+              resHeaders['access-control-allow-headers'] = 'Content-Type, Authorization, x-demo-admin, x-admin-role, x-user-role, x-user-id';
 
               resolve(new Response(finalBody, {
                 status: statusCode,

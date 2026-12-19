@@ -7,8 +7,20 @@
       "destination": "/features.html"
     },
     {
+      "source": "/catalog",
+      "destination": "/fitfuel-feature-catalog.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/app/admin/beta-approvals",
+      "destination": "/admin-beta-approvals.html"
+    },
+    {
       "source": "/app/:path*",
-      "destination": "/index.html"
+      "destination": "/dashboard.html"
     },
     {
       "source": "/api/:path*",

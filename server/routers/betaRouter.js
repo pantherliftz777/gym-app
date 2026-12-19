@@ -10,6 +10,8 @@ const { FEATURE_REGISTRY, getFeature } = require("../../shared/featureRegistry.j
 // genuine loopback requests — never in production, where headers/query
 // params can be forged by any unauthenticated client.
 function isLocalhostRequest(req) {
+  if (process.env.NODE_ENV === "production") return false;
+  if (req.headers?.["x-forwarded-for"] || req.headers?.["cf-connecting-ip"]) return false;
   const host = String(req.headers?.host || "").split(":")[0].toLowerCase();
   const remote = String(req.socket?.remoteAddress || "");
   const hostOk = host === "localhost" || host === "127.0.0.1";
@@ -31,7 +33,7 @@ function extractAuthUser(req, getUser) {
 
   return getUser(req).then((user) => {
     if (user) {
-      if (isDemoAdmin || user.email === "admin@fitfuel.app") {
+      if (isDemoAdmin || user.is_admin === 1 || user.role === "admin") {
         user.role = "admin";
         user.is_admin = 1;
       }
@@ -85,7 +87,7 @@ async function checkFeatureAccess(featureId, user, db) {
   }
 
   // 3. Admin has universal access
-  if (user.role === "admin" || user.is_admin === 1 || user.email === "admin@fitfuel.app") {
+  if (user.role === "admin" || user.is_admin === 1) {
     return { allowed: true, canAccess: true, status: "approved" };
   }
 
@@ -246,6 +248,12 @@ async function handleBetaApply(req, res, ctx) {
 
   let record;
   if (existing) {
+    if (!user && (existing.status === "approved" || existing.status === "rejected")) {
+      return json(res, 403, {
+        ok: false,
+        error: "An application for this account already exists. Please sign in to manage it."
+      });
+    }
     const newStatus = existing.status === "approved" ? "approved" : "pending";
     await db.run(
       "UPDATE beta_entitlements SET status = ?, deviceInfo = ?, reason = ?, appliedAt = ? WHERE id = ?",
@@ -263,13 +271,18 @@ async function handleBetaApply(req, res, ctx) {
       approvedBy: null
     };
   } else {
-    // Ensure user exists in users table for foreign key integrity
+    // Ensure user exists in users table if TEXT PK schema is used (avoid INTEGER PK mismatch)
     const userRow = await db.get("SELECT id FROM users WHERE id = ? OR email = ?", [userId, userId]).catch(() => null);
     if (!userRow) {
-      await db.run(
-        "INSERT OR IGNORE INTO users (id, name, email, role, is_admin, is_beta_tester) VALUES (?, ?, ?, ?, ?, ?)",
-        [userId, userId.split("@")[0] || userId, userId.includes("@") ? userId : `${userId}@fitfuel.test`, "user", 0, 0]
-      ).catch(() => {});
+      const cols = await db.all("PRAGMA table_info(users)").catch(() => []);
+      const idCol = cols.find((c) => c.name === "id");
+      const isIntPk = idCol && String(idCol.type || "").toUpperCase().includes("INT");
+      if (!isIntPk) {
+        await db.run(
+          "INSERT OR IGNORE INTO users (id, name, email, role, is_admin, is_beta_tester) VALUES (?, ?, ?, ?, ?, ?)",
+          [userId, userId.split("@")[0] || userId, userId.includes("@") ? userId : `${userId}@fitfuel.test`, "user", 0, 0]
+        ).catch(() => {});
+      }
     }
 
     await db.run(
@@ -291,13 +304,14 @@ async function handleBetaApply(req, res, ctx) {
 
   try {
     const legacyExisting = await db.get(
-      "SELECT id FROM beta_applications WHERE userId = ? AND featureId = ?",
+      "SELECT id, status FROM beta_applications WHERE userId = ? AND featureId = ?",
       [userId, featureId]
     );
     if (legacyExisting) {
+      const syncStatus = legacyExisting.status === "approved" ? "approved" : "pending";
       await db.run(
-        "UPDATE beta_applications SET status = 'pending', reason = ?, device = ?, appliedAt = ? WHERE id = ?",
-        [reason, deviceInfo, now, legacyExisting.id]
+        "UPDATE beta_applications SET status = ?, reason = ?, device = ?, appliedAt = ? WHERE id = ?",
+        [syncStatus, reason, deviceInfo, now, legacyExisting.id]
       );
     } else {
       await db.run(
@@ -526,9 +540,9 @@ async function handleBetaFeedback(req, res, ctx) {
     return json(res, 400, { ok: false, error: "featureId is required." });
   }
 
-  const effectiveUserId = (user && (user.email || user.id)) || userId || "anonymous_tester";
-  const effectiveUserName = (user && user.name) || userName || (effectiveUserId.includes("@") ? effectiveUserId.split("@")[0] : "Beta Tester");
-  const effectiveUserEmail = (user && user.email) || userEmail || (effectiveUserId.includes("@") ? effectiveUserId : `${effectiveUserId}@fitfuel.test`);
+  const effectiveUserId = user ? (user.email || String(user.id)) : `guest_${crypto.randomBytes(4).toString("hex")}`;
+  const effectiveUserName = user ? user.name : (userName ? String(userName).slice(0, 64) : "Guest Beta Tester");
+  const effectiveUserEmail = user ? user.email : "guest@anonymous.local";
   const numRating = Number(rating);
   const effectiveRating = isNaN(numRating) ? 5 : Math.max(1, Math.min(5, Math.round(numRating)));
   const effectivePros = (pros && String(pros).trim()) || (comment && String(comment).trim()) || "Feature functioned smoothly and reliably.";
